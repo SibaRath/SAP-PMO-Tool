@@ -1,0 +1,2586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAP Implementation PMO Control Tower</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            sap: {
+              navy: '#0b1f3a',
+              blue: '#0070f2',
+              dark: '#1d2d3e',
+              slate: '#354a5f',
+              bg: '#f5f6f7',
+              border: '#d9e0e6'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #f5f6f7; color: #1d2d3e; }
+    .rag-green { background-color: #e6f4ea; color: #137333; border: 1px solid #a8dab5; }
+    .rag-amber { background-color: #fef7e0; color: #b06000; border: 1px solid #fdd663; }
+    .rag-red { background-color: #fce8e6; color: #c5221f; border: 1px solid #f28b82; }
+    .nav-item.active { background-color: #0070f2; color: #ffffff; font-weight: 600; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    .gantt-bar { transition: all 0.2s ease; }
+    .gantt-bar:hover { filter: brightness(0.92); }
+    @media print {
+      #sidebar, #topbar { display: none !important; }
+      #main-content { margin-left: 0 !important; }
+    }
+  </style>
+</head>
+<body class="h-screen flex overflow-hidden text-sm">
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="w-64 bg-sap-navy text-slate-200 flex-shrink-0 flex flex-col h-full transition-all duration-200 z-30 fixed md:static -translate-x-full md:translate-x-0">
+    <div class="p-4 border-b border-slate-700/70 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-sap-blue flex items-center justify-center font-bold text-white text-xs shadow">SAP</div>
+        <div>
+          <div class="font-bold text-white text-sm leading-tight">PMO Control Tower</div>
+          <div class="text-[11px] text-slate-400">Enterprise S/4HANA Suite</div>
+        </div>
+      </div>
+      <button id="close-sidebar-btn" class="md:hidden text-slate-400 hover:text-white p-1" aria-label="Close menu">&times;</button>
+    </div>
+
+    <div class="px-3 py-2.5 border-b border-slate-700/70 bg-slate-900/40">
+      <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1 font-semibold">Active Project Scope</label>
+      <select id="global-project-select" class="w-full bg-slate-800 border border-slate-600 text-white text-xs rounded-md px-2 py-1.5 focus:outline-none focus:border-sap-blue"></select>
+    </div>
+
+    <nav id="sidebar-nav" class="flex-1 overflow-y-auto scrollbar-thin py-2 px-2 space-y-0.5"></nav>
+
+    <div class="p-3 border-t border-slate-700/70 text-[11px] text-slate-400 flex items-center justify-between">
+      <span class="inline-flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="save-status-text">Local Auto-Save On</span>
+      </span>
+      <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold text-[10px]">LIVE PMO</span>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div id="main-content" class="flex-1 flex flex-col h-full overflow-hidden min-w-0">
+    <!-- Top Bar -->
+    <header id="topbar" class="bg-white border-b border-sap-border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 flex-shrink-0">
+      <div class="flex items-center gap-3">
+        <button id="open-sidebar-btn" class="md:hidden p-1.5 rounded-md border border-slate-300 text-slate-700 hover:bg-slate-100" aria-label="Open menu">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 id="page-title" class="text-base sm:text-lg font-bold text-sap-dark">Executive Dashboard</h1>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">Live Program</span>
+          </div>
+          <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Real-time SAP Activate Program Control &amp; Governance</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="relative">
+          <input id="global-search-input" type="text" placeholder="Global search across all trackers..." class="w-48 sm:w-64 pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-md focus:outline-none focus:border-sap-blue" />
+          <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        </div>
+        <button id="btn-manual-save" class="px-2.5 py-1.5 text-xs font-semibold rounded-md bg-sap-blue text-white hover:bg-blue-700 transition">Save Progress</button>
+        <button id="btn-pm-control-tower" class="px-2.5 py-1.5 text-xs font-semibold rounded-md bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition">Daily Alerts (<span id="alert-badge-count">0</span>)</button>
+        <button id="btn-quick-export-xlsx" class="px-2.5 py-1.5 text-xs font-semibold rounded-md bg-emerald-600 text-white hover:bg-emerald-700 transition">Export Excel</button>
+        <button id="btn-quick-export-pdf" class="px-2.5 py-1.5 text-xs font-semibold rounded-md bg-sap-navy text-white hover:bg-slate-800 transition">Export PDF</button>
+      </div>
+    </header>
+
+    <!-- Global Search Results Banner (hidden unless searching) -->
+    <div id="global-search-panel" class="hidden bg-blue-50 border-b border-blue-200 px-4 py-3 max-h-64 overflow-y-auto">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-bold text-blue-900">Global Search Results (<span id="global-search-count">0</span>)</span>
+        <button id="close-global-search" class="text-xs text-blue-700 hover:underline font-semibold">Clear Search</button>
+      </div>
+      <div id="global-search-results" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+    </div>
+
+    <!-- Dynamic View Container -->
+    <main id="view-container" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 scrollbar-thin"></main>
+  </div>
+
+  <!-- Generic Edit / Add Modal -->
+  <div id="crud-modal" class="hidden fixed inset-0 bg-slate-900/50 z-50 items-center justify-center p-4" style="display:none; z-index:9999;">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 id="crud-modal-title" class="font-bold text-base text-sap-dark">Edit Record</h3>
+        <button id="crud-modal-close" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+      </div>
+      <form id="crud-modal-form" class="p-5 overflow-y-auto space-y-3 flex-1 scrollbar-thin"></form>
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button type="button" id="crud-modal-cancel" class="px-4 py-1.5 text-xs font-semibold rounded-md border border-slate-300 text-slate-700 hover:bg-slate-100">Cancel</button>
+        <button type="button" id="crud-modal-save-btn" class="px-4 py-1.5 text-xs font-semibold rounded-md bg-sap-blue text-white hover:bg-blue-700">Save Record</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-5 space-y-4">
+      <h3 id="confirm-modal-title" class="font-bold text-base text-sap-dark">Confirm Action</h3>
+      <p id="confirm-modal-message" class="text-xs text-slate-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirm-modal-cancel" class="px-3.5 py-1.5 text-xs font-semibold rounded-md border border-slate-300 text-slate-700 hover:bg-slate-100">Cancel</button>
+        <button id="confirm-modal-ok" class="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-rose-600 text-white hover:bg-rose-700">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PM Daily Control Tower Drawer / Modal -->
+  <div id="alerts-modal" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-sap-navy text-white">
+        <div>
+          <h3 class="font-bold text-base">PM Daily Control Tower — Action &amp; Escalation Queue</h3>
+          <p class="text-[11px] text-slate-300">Auto-computed from live tracker dates, dependencies, approvals, and RAID items</p>
+        </div>
+        <button id="alerts-modal-close" class="text-slate-300 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div id="alerts-modal-body" class="p-5 overflow-y-auto space-y-4 scrollbar-thin"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  const STORAGE_KEY = 'sap_pmo_control_tower_v1';
+  const TODAY_STR = new Date().toISOString().slice(0, 10);
+
+  const NAV_ITEMS = [
+    { id: 'dashboard', label: 'Executive Dashboard', icon: '📊' },
+    { id: 'projects', label: 'Project Master', icon: '🏢' },
+    { id: 'plan', label: 'Project Plan & Gantt', icon: '📅' },
+    { id: 'modules', label: 'SAP Module Trackers', icon: '🧩' },
+    { id: 'technical', label: 'Technical Workstreams', icon: '⚙️' },
+    { id: 'fitgap', label: 'Business Process & Fit-Gap', icon: '🔍' },
+    { id: 'datamigration', label: 'Data Migration', icon: '🗄️' },
+    { id: 'wricef', label: 'WRICEF', icon: '🛠️' },
+    { id: 'testing', label: 'Testing Management', icon: '🧪' },
+    { id: 'raid', label: 'RAID Management', icon: '⚠️' },
+    { id: 'deliverables', label: 'Deliverables & Sign-offs', icon: '📑' },
+    { id: 'resources', label: 'Resource Management', icon: '👥' },
+    { id: 'cutover', label: 'Cutover Management', icon: '🚀' },
+    { id: 'golive', label: 'Go-Live Readiness', icon: '✅' },
+    { id: 'hypercare', label: 'Hypercare', icon: '🩺' },
+    { id: 'financials', label: 'Financial Management', icon: '💰' },
+    { id: 'reports', label: 'Reports & Downloads', icon: '📥' },
+    { id: 'settings', label: 'Settings & Master Data', icon: '🔧' }
+  ];
+
+  const SAP_PHASES = ['Discover', 'Prepare', 'Explore', 'Realize', 'Deploy', 'Run / Hypercare'];
+  const TASK_STATUSES = ['Not Started', 'In Progress', 'On Hold', 'Blocked', 'Completed', 'Cancelled'];
+  const RAG_STATUSES = ['Green', 'Amber', 'Red'];
+  const PRIORITIES = ['Critical', 'High', 'Medium', 'Low'];
+
+  const DEFAULT_FUNCTIONAL_MODULES = [
+    'SAP FI – Financial Accounting',
+    'SAP CO – Controlling',
+    'SAP MM – Materials Management',
+    'SAP SD – Sales and Distribution',
+    'SAP PP – Production Planning',
+    'SAP QM – Quality Management',
+    'SAP PM – Plant Maintenance',
+    'SAP EWM – Extended Warehouse Management',
+    'SAP WM – Warehouse Management',
+    'SAP LE – Logistics Execution',
+    'SAP Retail',
+    'SAP CAR – Customer Activity Repository',
+    'SAP IBP – Integrated Business Planning',
+    'SAP TM – Transportation Management',
+    'SAP Ariba',
+    'SAP SuccessFactors',
+    'SAP PS – Project System',
+    'SAP GRC',
+    'SAP VIM',
+    'SAP RE-FX'
+  ];
+
+  const MODULE_TEMPLATE_ACTIVITIES = [
+    'Business requirement gathering',
+    'As-Is process assessment',
+    'Fit-to-Standard workshops',
+    'Fit-Gap analysis',
+    'To-Be process design',
+    'Business process approval',
+    'Configuration',
+    'Functional specifications',
+    'WRICEF development',
+    'Unit testing',
+    'Integration testing',
+    'User acceptance testing',
+    'Business sign-off',
+    'Training',
+    'Cutover readiness',
+    'Go-Live support'
+  ];
+
+  const TECHNICAL_WORKSTREAMS = [
+    'SAP BASIS',
+    'SAP ABAP',
+    'SAP Fiori',
+    'SAP Security and Authorizations',
+    'SAP GRC',
+    'SAP BTP',
+    'SAP CPI / Integration Suite',
+    'SAP PI/PO',
+    'SAP Data Migration',
+    'SAP Solution Manager / Cloud ALM',
+    'SAP Infrastructure',
+    'SAP Transport Management'
+  ];
+
+  // --- Initial Demo Data Generator ---
+  
+  function createMapRiseBundle() {
+    const P = 'PRJ-MAP-RISE';
+    const project = {
+      id: P,
+      name: 'MAP*RISE',
+      customer: 'PT Mitra Adiperkasa Tbk (MAP) / Groupsoft Pte. Ltd.',
+      pm: 'Siba Rath',
+      programManager: 'Vijay Shedge',
+      sponsor: 'MAP Steering Committee',
+      type: 'Rollout',
+      landscape: 'RISE with SAP',
+      targetRelease: 'SAP S/4HANA (Two-Wave Data Migration)',
+      country: 'Indonesia, Thailand, Vietnam, Cambodia, Singapore, Malaysia, Philippines',
+      startDate: '2026-11-30',
+      plannedGoLive: '2027-04-09',
+      actualGoLive: '',
+      duration: 'Nov 2026 – Nov 2027 (2,240 man-days)',
+      budget: 0,
+      currency: 'USD',
+      status: 'In Progress',
+      rag: 'Green',
+      description: 'SAP S/4HANA Data Migration & Validation – Two Waves (Groupsoft Proposal Draft v13, Nov 2026). 33 Groupsoft migration objects + 5 MAP-owned masters across Wave 1 (MAA Indonesia: 5 entities, 1,847 stores, Apr 2027) and Wave 2 (ID Fashion/MAPTech/PLI, FnB/FoodHall, TH/VN/KH, SG/MY/PH, Jul–Oct 2027). Note: MAP owns SIT, UAT, end-user training, hypercare, and Article/Site/BOM/Merchandise masters.'
+    };
+
+    const tasks = [
+      { id: 'MR-ACT-01', projectId: P, phase: 'Prepare', activity: 'Wave 1: Tool decision & mobilise', subactivity: 'Tool decision by 30 Nov; SOW sign 4 Dec; mobilise 7–11 Dec 2026', description: 'Gate G1 (30 Nov 2026): Tool selected and approved (SOW A10); coverage per object confirmed.', owner: 'Siba Rath', supportingTeam: 'MAP SteerCo, Groupsoft', plannedStart: '2026-11-30', plannedEnd: '2026-12-11', actualStart: '', actualEnd: '', duration: 11, dependency: '-', priority: 'Critical', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Gate G1: 30 Nov 2026', evidence: 'D01 Data migration plan', isCritical: true },
+      { id: 'MR-ACT-02', projectId: P, phase: 'Explore', activity: 'Wave 1: Analysis and design', subactivity: '7–23 Dec 2026; MAP review 4–8 Jan 2027', description: 'Gate G2 (8 Jan 2027): Catalogue signed; mapping approved; methods final; cutover approach agreed.', owner: 'Siba Rath', supportingTeam: 'FICO, Logistics, Retail SME', plannedStart: '2026-12-07', plannedEnd: '2027-01-08', actualStart: '', actualEnd: '', duration: 32, dependency: 'MR-ACT-01', priority: 'Critical', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Gate G2: 8 Jan 2027', evidence: 'D02 Catalogue, D03 Mapping', isCritical: true },
+      { id: 'MR-ACT-03', projectId: P, phase: 'Realize', activity: 'Wave 1: Build and configure', subactivity: 'Tool config, Migration Cockpit, ABAP & validation reports', description: 'Build load programs, Cockpit projects, upload templates, and validation reports.', owner: 'Vijay Shedge', supportingTeam: 'ABAP, FICO, Logistics', plannedStart: '2027-01-04', plannedEnd: '2027-01-29', actualStart: '', actualEnd: '', duration: 25, dependency: 'MR-ACT-02', priority: 'High', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Reusable Wave 2 baseline', evidence: 'D04 Load config & programs', isCritical: true },
+      { id: 'MR-ACT-04', projectId: P, phase: 'Realize', activity: 'Wave 1: TM1 (one company code)', subactivity: 'Load all 33 objects for 1 company code & produce validation', description: 'Gate G3 (12 Feb 2027): All 33 objects loaded for one company code; validation produced.', owner: 'Siba Rath', supportingTeam: 'Data Migration, MAP Object Owners', plannedStart: '2027-02-01', plannedEnd: '2027-02-12', actualStart: '', actualEnd: '', duration: 11, dependency: 'MR-ACT-03', priority: 'Critical', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Gate G3: 12 Feb 2027', evidence: 'D05, D06 TM1 Evidence', isCritical: true },
+      { id: 'MR-ACT-05', projectId: P, phase: 'Realize', activity: 'Wave 1: Full-volume TM2', subactivity: 'All 33 objects at full volume within thresholds & cutover window', description: 'Gate G4 (5 Mar 2027): All objects at full volume within thresholds; timings within cutover window.', owner: 'Siba Rath', supportingTeam: 'Data Migration, MAP Finance', plannedStart: '2027-02-22', plannedEnd: '2027-03-05', actualStart: '', actualEnd: '', duration: 11, dependency: 'MR-ACT-04', priority: 'Critical', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Gate G4: 5 Mar 2027', evidence: 'D05, D06 TM2 Evidence', isCritical: true },
+      { id: 'MR-ACT-06', projectId: P, phase: 'Deploy', activity: 'Wave 1: GLS (Go-Live Simulation)', subactivity: 'Timed staged cutover simulation with rollback; data validated', description: 'Gate G5 (25 Mar 2027): Timed staged cutover simulation with rollback; data validated.', owner: 'Siba Rath', supportingTeam: 'All Teams, MAP SteerCo', plannedStart: '2027-03-15', plannedEnd: '2027-03-25', actualStart: '', actualEnd: '', duration: 10, dependency: 'MR-ACT-05', priority: 'Critical', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Gate G5: 25 Mar 2027', evidence: 'D07 Cutover runbook & GLS', isCritical: true },
+      { id: 'MR-ACT-07', projectId: P, phase: 'Deploy', activity: 'Wave 1: Remediation & initial production load', subactivity: 'Master data early load & sync before freeze', description: 'Remediate GLS findings and execute initial production master data load.', owner: 'Siba Rath', supportingTeam: 'FICO, Logistics, ABAP', plannedStart: '2027-03-29', plannedEnd: '2027-04-01', actualStart: '', actualEnd: '', duration: 3, dependency: 'MR-ACT-06', priority: 'High', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Pre-freeze sync', evidence: 'Production load logs', isCritical: false },
+      { id: 'MR-ACT-08', projectId: P, phase: 'Deploy', activity: 'Wave 1: Go/No-Go, inventory cutover, DC go-live', subactivity: 'MAA Indonesia (5 entities, 1,847 stores) DC & Merchandising', description: 'Gate G6 (2 Apr 2027): Before S/4HANA is released to the DCs; no open Critical data defects.', owner: 'Siba Rath', supportingTeam: 'MAP SteerCo, Logistics', plannedStart: '2027-04-02', plannedEnd: '2027-04-05', actualStart: '', actualEnd: '', duration: 3, dependency: 'MR-ACT-07', priority: 'Critical', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Gate G6: 2 Apr 2027', evidence: 'Go/No-Go Sign-off', isCritical: true },
+      { id: 'MR-ACT-09', projectId: P, phase: 'Deploy', activity: 'Wave 1: Finance cutover and go-live', subactivity: 'Staged go-live: DC/Merchandising -> Finance -> Assets', description: 'Execute Finance cutover and bring MAA Indonesia Finance live on 9 Apr 2027.', owner: 'Siba Rath', supportingTeam: 'FICO, MAP Finance', plannedStart: '2027-04-05', plannedEnd: '2027-04-09', actualStart: '', actualEnd: '', duration: 4, dependency: 'MR-ACT-08', priority: 'Critical', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Finance live 9 Apr 2027', evidence: 'Trial balance tie-out', isCritical: true },
+      { id: 'MR-ACT-10', projectId: P, phase: 'Run / Hypercare', activity: 'Wave 1: Go-live data accepted & Assets validated', subactivity: 'G7 (16 Apr) data acceptance; G8 (30 Apr) Wave 1 closure', description: 'Stock and balances reconciled (G7); assets validated & packaged for Wave 2 reuse (G8).', owner: 'Siba Rath', supportingTeam: 'MAP Business Heads, Finance', plannedStart: '2027-04-16', plannedEnd: '2027-04-30', actualStart: '', actualEnd: '', duration: 14, dependency: 'MR-ACT-09', priority: 'High', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Gates G7 (16 Apr) & G8 (30 Apr)', evidence: 'D08, D09, D10', isCritical: true },
+      { id: 'MR-ACT-11', projectId: P, phase: 'Run / Hypercare', activity: 'MAA stabilisation (MAP hypercare)', subactivity: 'Wave 1 data defect fixes during MAP hypercare', description: 'MAP owns hypercare; Groupsoft fixes defects in data it loaded while preparing Wave 2.', owner: 'Vijay Shedge', supportingTeam: 'Groupsoft Wave 1 Team', plannedStart: '2027-05-01', plannedEnd: '2027-06-30', actualStart: '', actualEnd: '', duration: 60, dependency: 'MR-ACT-10', priority: 'Medium', completion: 0, status: 'Not Started', rag: 'Green', comments: 'No go-live in May–Jun 2027', evidence: 'Hypercare defect log', isCritical: false },
+      { id: 'MR-ACT-12', projectId: P, phase: 'Deploy', activity: 'Wave 2: Fashion, MAPTech & PLI Indonesia (34 entities)', subactivity: 'Design update -> TM/Full Vol -> GLS -> Go-live Jul 2027', description: 'Reuses Wave 1 templates with SBU-specific adaptations for 34 Indonesian entities.', owner: 'Siba Rath', supportingTeam: 'Wave 2 Team', plannedStart: '2027-05-01', plannedEnd: '2027-07-31', actualStart: '', actualEnd: '', duration: 91, dependency: 'MR-ACT-10', priority: 'Critical', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Go-live Jul 2027', evidence: 'W2-A to W2-E Gates', isCritical: true },
+      { id: 'MR-ACT-13', projectId: P, phase: 'Deploy', activity: 'Wave 2: FnB & FoodHall Indonesia (15 entities)', subactivity: 'Design update -> TM/Full Vol -> GLS -> Go-live Aug 2027', description: 'Includes FoodHall and FnB info records and SBU price structures.', owner: 'Siba Rath', supportingTeam: 'Wave 2 Team', plannedStart: '2027-06-01', plannedEnd: '2027-08-31', actualStart: '', actualEnd: '', duration: 91, dependency: 'MR-ACT-12', priority: 'High', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Go-live Aug 2027', evidence: 'W2-A to W2-E Gates', isCritical: false },
+      { id: 'MR-ACT-14', projectId: P, phase: 'Deploy', activity: 'Wave 2: Thailand, Vietnam, Cambodia (15 entities)', subactivity: 'MAA, Fashion & MAPTech regional rollout', description: 'Adapts local tax, currency, and legal fields for TH, VN, KH.', owner: 'Siba Rath', supportingTeam: 'Wave 2 Team', plannedStart: '2027-07-01', plannedEnd: '2027-09-30', actualStart: '', actualEnd: '', duration: 91, dependency: 'MR-ACT-13', priority: 'High', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Go-live Sep 2027', evidence: 'W2-A to W2-E Gates', isCritical: false },
+      { id: 'MR-ACT-15', projectId: P, phase: 'Deploy', activity: 'Wave 2: Singapore, Malaysia, Philippines (18 entities)', subactivity: 'MAA, Fashion & MAPTech regional rollout', description: 'Adapts local tax, currency, and legal fields for SG, MY, PH.', owner: 'Siba Rath', supportingTeam: 'Wave 2 Team', plannedStart: '2027-08-01', plannedEnd: '2027-10-31', actualStart: '', actualEnd: '', duration: 91, dependency: 'MR-ACT-14', priority: 'Critical', completion: 0, status: 'Not Started', rag: 'Green', comments: 'Go-live Oct 2027', evidence: 'W2-A to W2-E Gates', isCritical: true },
+      { id: 'MR-ACT-16', projectId: P, phase: 'Run / Hypercare', activity: 'Wave 2 data support & final handover', subactivity: 'Post go-live data support & D10 final handover', description: '0 to +4 weeks data support after Wave 2 go-lives and final code/config handover.', owner: 'Vijay Shedge', supportingTeam: 'Groupsoft Team', plannedStart: '2027-10-01', plannedEnd: '2027-11-30', actualStart: '', actualEnd: '', duration: 60, dependency: 'MR-ACT-15', priority: 'High', completion: 0, status: 'Not Started', rag: 'Green', comments: 'D10 Final go-live handover', evidence: 'D10 Code & config handover', isCritical: false }
+    ];
+
+    const dmSpecs = [
+      // [object, module, method, validation, deps, scopeCategory, ownerStatus, estVolume, mappingRequired, remarks]
+      ['Bank Key (BNKA)', 'SAP FI – Financial Accounting', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'None', 'Out of Scope (Objects)', 'All Done', 'NA', true, 'Master Data managed outside tool; must be mapped in tool for House Bank & Vendor loads.'],
+      ['Class (KLAS)', 'SAP Retail', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'None', 'Out of Scope (Objects)', 'All Done', 'NA', true, 'Master Data managed outside tool; must be mapped in tool for Characteristics & Article loads.'],
+      ['Characteristics (CHAR)', 'SAP Retail', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'Class (KLAS)', 'Out of Scope (Objects)', 'All Done', 'NA', true, 'Master Data managed outside tool; must be mapped in tool for Variant Article & Retail loads.'],
+      ['Profit centre and cost centre hierarchies (SETS)', 'SAP CO – Controlling', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'None', 'Out of Scope (Objects)', 'All Done', 'NA', true, 'Master Data managed outside tool; must be mapped in tool for Finance & Controlling balances.'],
+      ['BOM', 'SAP Retail', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'Article Master', 'Out of Scope (Objects)', 'MAP', 'NA', true, 'Part of Article Creation; Pre-Packs are already managed by MAP. Must be mapped in tool.'],
+      ['Internal Order', 'SAP CO – Controlling', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'PC / CC Hierarchies', 'Out of Scope (Objects)', 'MAP', 'NA', true, 'Master Data managed by MAP; must be mapped in tool for GL Balances & Internal Order Accruals.'],
+      ['Commitment Item', 'SAP FI – Financial Accounting', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'None', 'Out of Scope (Objects)', 'Complete', 'NA', true, 'Master Data completed by MAP; must be mapped in tool for G/L Accounts.'],
+      ['G/L Accounts', 'SAP FI – Financial Accounting', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'Commitment Item', 'Out of Scope (Objects)', 'Complete', 'NA', true, 'Master Data completed by MAP; must be mapped in tool for all Finance balances, AP/AR, Open PO/SO & Audit tie-out.'],
+      ['House Bank', 'SAP FI – Financial Accounting', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'Bank Key (BNKA)', 'Out of Scope (Objects)', 'Complete', 'NA', true, 'Master Data completed by MAP; must be mapped in tool for Cash in Bank & Payment loads.'],
+      ['Assortment Groups, Listing', 'SAP Retail', 'MAP Managed (Out of Scope)', 'Not in Apr 2027 Scope', 'Article & Site', 'Out of Scope (Objects)', 'MAP (FnB and Food Hall)', 'NA', false, 'Listing avoided in S4 HANA for most SBUs, except FnB and Food Hall. Not part of April 2027 scope.'],
+      ['MAP Z-tables', 'SAP ABAP', 'MAP Managed (Out of Scope)', 'MAP Validation', 'None', 'Out of Scope (Objects)', 'MAP', 'NA', false, 'MAP will take care.'],
+      ['MC (Merchandise Category)', 'SAP Retail', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'None', 'Out of Scope (Objects)', 'MAP', 'NA', true, 'Master Data managed by MAP; must be mapped in tool prior to Article & Retail loads.'],
+      ['Site / DC', 'SAP Retail', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'None', 'Out of Scope (Objects)', 'MAP', 'NA', true, 'Master Data managed by MAP; must be mapped in tool for Inventory IM/WM, Open STO/PO/SO.'],
+      ['Pricing Conditions', 'SAP SD – Sales and Distribution', 'Hybrid / Conditional', 'Map in Tool & Validate', 'Article & Site, Customer, Vendor', 'In Scope / Out of Scope (Objects)', 'MAP', 'NA', true, 'Hybrid scope: validate mapping rules post Master Data readiness.'],
+      ['Article & Site Combination', 'SAP Retail', 'Conventional / Tool Request', 'Validate Material Ledger', 'Class, Char, MC, Site/DC', 'In Scope / Out of Scope (Objects)', 'MAP', '850,000,000 (+/-10%)', true, 'Tool request: migrate Article Master (Generic, Variant, Pre-pack) from ECC (ML inactive) to S/4HANA (ML mandatory). Apr 2027 Go-Live follows conventional approach; valuable for subsequent phases.'],
+      ['BP (Business Partner - Vendor/Customer)', 'SAP MM – Materials Management', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'G/L Accounts, Bank Key', 'Out of Scope (Objects)', 'MAP', 'NA', true, 'Master Data managed by MAP; must be mapped in tool for AP, AR, Open PO, Open STO, Open SO.'],
+      ['All incremental master data of ECC', 'SAP Data Migration', 'MAP Managed (Out of Scope)', 'Map in Tool & Validate', 'Master Data Freeze', 'Out of Scope (Objects)', 'MAP', 'NA', true, 'Delta master data up to March 2027 freeze managed by MAP; must be mapped in tool.'],
+      ['Inventory IM', 'SAP MM – Materials Management', 'Selected Migration Tool', 'Tool & Audit Reconciliation', 'Article & Site, MC', 'Tool Scope', 'Groupsoft DM Team', '800,000 (+/-10%)', false, 'Ending balances as of 31 Mar 2027; audit proof of initial doc posting per legal entity.'],
+      ['Inventory WM', 'SAP WM – Warehouse Management', 'Selected Migration Tool', 'Tool & Audit Reconciliation', 'Article & Site, Site/DC', 'Tool Scope', 'Groupsoft DM Team', '300,000 (+/-10%)', false, 'Ending balances as of 31 Mar 2027; audit proof of initial doc posting per legal entity.'],
+      ['Open STOs', 'SAP LE – Logistics Execution', 'Selected Migration Tool', 'Tool Validation', 'Article & Site, BP, Site/DC', 'Tool Scope', 'Groupsoft DM Team', '100,000 (+/-10%)', false, 'Open Stock Transport Orders as of 31 Mar 2027; new transactions in S/4HANA from 1 Apr 2027.'],
+      ['Open PO', 'SAP MM – Materials Management', 'Selected Migration Tool', 'Tool Validation', 'Article & Site, BP, G/L', 'Tool Scope', 'Groupsoft DM Team', '20,000 (+/-10%)', false, 'Open Purchase Orders as of 31 Mar 2027; validate mapping rules post Master Data readiness.'],
+      ['Open SO', 'SAP SD – Sales and Distribution', 'Selected Migration Tool', 'Tool Validation', 'Article & Site, BP, G/L', 'Tool Scope', 'Groupsoft DM Team', '6,000 (+/-10%)', false, 'Open Sales Orders as of 31 Mar 2027; validate mapping rules post Master Data readiness.'],
+      ['Accruals (Posting Engine)', 'SAP FI – Financial Accounting', 'Selected Migration Tool', 'Tool & Audit Reconciliation', 'Internal Order, G/L', 'Tool Scope', 'Groupsoft DM Team', 'TBD (+/-10%)', false, 'Ending balances as of 31 Mar 2027; audit proof of initial posting per legal entity.'],
+      ['Asset Masters and balances', 'SAP FI – Financial Accounting', 'Selected Migration Tool', 'Tool & Audit Reconciliation', 'Cost Center, G/L Accounts', 'Tool Scope', 'Groupsoft DM Team', '400,000 (+/-10%)', false, 'Acquisition & Accumulation as per Dec 2026; additions & deductions till March 2027; FISCAL provided by business in Excel (assets accumulated till Dec 2026).'],
+      ['AP', 'SAP FI – Financial Accounting', 'Selected Migration Tool', 'Tool & Audit Reconciliation', 'BP (Vendor), G/L, PC', 'Tool Scope', 'Groupsoft DM Team', '2,500,000 (+/-10%)', false, 'By Vendor and By Currency. Ending balances as of 31 Mar 2027 with legal entity audit proof.'],
+      ['AR', 'SAP FI – Financial Accounting', 'Selected Migration Tool', 'Tool & Audit Reconciliation', 'BP (Customer), G/L, PC', 'Tool Scope', 'Groupsoft DM Team', '13,000,000 (+/-10%)', false, 'By Customer and By Currency. Ending balances as of 31 Mar 2027 with legal entity audit proof.'],
+      ['GL Balances', 'SAP FI – Financial Accounting', 'Selected Migration Tool', 'Tool & Audit Reconciliation', 'G/L, PC, CC, Internal Order', 'Tool Scope', 'Groupsoft DM Team', '12,000 (+/-10%)', false, 'Ending balances of March 2027; audit proof of initial document posting per legal entity matching ECC to S/4HANA.'],
+      ['GL Open items', 'SAP FI – Financial Accounting', 'Selected Migration Tool', 'Tool & Audit Reconciliation', 'G/L Accounts, PC', 'Tool Scope', 'Groupsoft DM Team', '27,000,000 (+/-10%)', false, 'Ending open items as of 31 Mar 2027; audit proof of initial posting per legal entity.'],
+      ['GR/IR', 'SAP FI – Financial Accounting', 'Selected Migration Tool', 'Tool & Audit Reconciliation', 'G/L Accounts, PC', 'Tool Scope', 'Groupsoft DM Team', '50,000 (+/-10%)', false, 'All GL including Trial Balance: balance only (Cash in Bank - balance only; GL Tax - balance); details; accrued missing items (invoice reference).'],
+      ['Internal Order Accruals', 'SAP CO – Controlling', 'Selected Migration Tool', 'Tool & Audit Reconciliation', 'Internal Order, G/L', 'Tool Scope', 'Groupsoft DM Team', 'NA', false, 'Numbers included part of GL Balances.'],
+      ['P&L', 'SAP FI – Financial Accounting', 'Selected Migration Tool', 'Tool & Audit Reconciliation', 'G/L, PC, CC, Internal Order', 'Tool Scope', 'Groupsoft DM Team', 'TBD (+/-10%)', false, 'Cumulative monthly balances from Jan to March 2027; audit proof matching ECC to S/4HANA.']
+    ];
+
+    const dataMigrations = dmSpecs.map((s, idx) => ({
+      id: 'MR-DM-' + String(idx + 1).padStart(2, '0'),
+      projectId: P,
+      object: s[0],
+      module: s[1],
+      businessOwner: s[6],
+      lead: s[5] === 'Tool Scope' ? 'Groupsoft DM Team' : s[6],
+      source: 'SAP ECC',
+      target: 'SAP S/4HANA',
+      extract: s[6] === 'All Done' || s[6] === 'Complete' ? 'Completed' : 'Not Started',
+      cleanse: s[6] === 'All Done' || s[6] === 'Complete' ? 'Completed' : 'Not Started',
+      map: s[8] ? 'Pending Validation' : 'Not Started',
+      validate: 'Not Started',
+      load: s[6] === 'All Done' || s[6] === 'Complete' ? 'Completed' : 'Not Started',
+      recon: 'Pending',
+      approval: 'Pending',
+      cycle: 'Apr 2027 Go-Live (Mar 31 Cutoff)',
+      scopeCategory: s[5],
+      estVolume: s[7],
+      mappingRequired: s[8],
+      extracted: Number(String(s[7]).split('(')[0].replace(/[^0-9]/g, '')) || 0,
+      loaded: 0,
+      rejected: 0,
+      remarks: `${s[9]} [Method: ${s[2]} | Validation: ${s[3]} | Depends on: ${s[4]}]`
+    }));
+
+    const deliverables = [
+      { id: 'MR-D01', projectId: P, name: 'D01: Data migration plan', phase: 'Prepare', module: 'Data Migration', responsible: 'Siba Rath', reviewer: 'Vijay Shedge', approver: 'MAP Steering Committee', plannedSub: '2026-11-30', actualSub: '', status: 'In Progress', version: 'v1.0', link: '', remarks: 'Scope, objects, dates, dependencies, governance (G1 / W2-A)' },
+      { id: 'MR-D02', projectId: P, name: 'D02: Data Object Catalogue', phase: 'Explore', module: 'Data Migration', responsible: 'Siba Rath', reviewer: 'Bharani Krishnan', approver: 'MAP Business & IT Owners', plannedSub: '2027-01-08', actualSub: '', status: 'Not Started', version: 'v0.1', link: '', remarks: 'Objects, methods, volumes, owners, dependencies, thresholds (G2 / W2-A)' },
+      { id: 'MR-D03', projectId: P, name: 'D03: Mapping specification', phase: 'Explore', module: 'Data Migration', responsible: 'FICO & Logistics Leads', reviewer: 'Siba Rath', approver: 'MAP Business & IT Owners', plannedSub: '2027-01-08', actualSub: '', status: 'Not Started', version: 'v0.1', link: '', remarks: 'Field-level mapping, defaults, validations, exceptions (G2 / W2-A)' },
+      { id: 'MR-D04', projectId: P, name: 'D04: Load configuration and programs', phase: 'Realize', module: 'ABAP / DM', responsible: 'ABAP & DM Team', reviewer: 'Vijay Shedge', approver: 'MAP Object Owners', plannedSub: '2027-02-12', actualSub: '', status: 'Not Started', version: 'v0.1', link: '', remarks: 'Tool configuration, Cockpit projects, upload templates, programs (G3 / W2-B)' },
+      { id: 'MR-D05', projectId: P, name: 'D05: Validation and reconciliation reports', phase: 'Realize', module: 'Data Migration', responsible: 'Groupsoft Team', reviewer: 'Siba Rath', approver: 'MAP Object Owners & Finance', plannedSub: '2027-03-05', actualSub: '', status: 'Not Started', version: 'v0.1', link: '', remarks: 'Record- and field-level checks, finance checks, exceptions (G3, G4 / W2-B)' },
+      { id: 'MR-D06', projectId: P, name: 'D06: Test migration evidence', phase: 'Realize', module: 'Testing', responsible: 'Siba Rath', reviewer: 'Vijay Shedge', approver: 'MAP Object Owners & Finance', plannedSub: '2027-03-05', actualSub: '', status: 'Not Started', version: 'v0.1', link: '', remarks: 'Load statistics, validation results, defect log (G3, G4 / W2-B)' },
+      { id: 'MR-D07', projectId: P, name: 'D07: Cutover data runbook and GLS report', phase: 'Deploy', module: 'Cutover', responsible: 'Siba Rath', reviewer: 'Vijay Shedge', approver: 'MAP Steering Committee', plannedSub: '2027-03-25', actualSub: '', status: 'Not Started', version: 'v0.1', link: '', remarks: 'Load sequence, freeze and posting-lock steps, timings, rollback (G5 / W2-C)' },
+      { id: 'MR-D08', projectId: P, name: 'D08: Go-live data reconciliation pack', phase: 'Deploy', module: 'Finance / Inventory', responsible: 'Siba Rath', reviewer: 'FICO & Logistics Leads', approver: 'MAP Business Heads, Finance', plannedSub: '2027-04-16', actualSub: '', status: 'Not Started', version: 'v0.1', link: '', remarks: 'Production load logs, stock and balance reconciliation, sign-offs (G7 / W2-E)' },
+      { id: 'MR-D09', projectId: P, name: 'D09: Reusable asset pack', phase: 'Run / Hypercare', module: 'PMO / DM', responsible: 'Siba Rath', reviewer: 'Vijay Shedge', approver: 'MAP Project Lead', plannedSub: '2027-04-30', actualSub: '', status: 'Not Started', version: 'v0.1', link: '', remarks: 'Catalogue, mappings, configuration, programs, reports, runbook, lessons (G8)' },
+      { id: 'MR-D10', projectId: P, name: 'D10: Code and configuration handover', phase: 'Run / Hypercare', module: 'ABAP / DM', responsible: 'Vijay Shedge', reviewer: 'Siba Rath', approver: 'MAP Project Lead', plannedSub: '2027-11-15', actualSub: '', status: 'Not Started', version: 'v0.1', link: '', remarks: 'Source code, Cockpit exports, tool configuration, documentation (G8 / Final go-live)' }
+    ];
+
+    const goliveChecklist = [
+      { id: 'MR-G1', projectId: P, domain: 'Wave 1 Gate G1', criteria: 'Tool selection: Tool selected and approved (SOW A10); coverage per object confirmed', owner: 'MAP Steering Committee', targetDate: '2026-11-30', status: 'In Progress', score: 50, signOff: 'Pending' },
+      { id: 'MR-G2', projectId: P, domain: 'Wave 1 Gate G2', criteria: 'Final design: Catalogue signed; mapping approved; methods final; cutover approach agreed', owner: 'MAP Business & IT Owners', targetDate: '2027-01-08', status: 'In Progress', score: 0, signOff: 'Pending' },
+      { id: 'MR-G3', projectId: P, domain: 'Wave 1 Gate G3', criteria: 'TM1: All 33 objects loaded for one company code; validation produced', owner: 'MAP Object Owners', targetDate: '2027-02-12', status: 'In Progress', score: 0, signOff: 'Pending' },
+      { id: 'MR-G4', projectId: P, domain: 'Wave 1 Gate G4', criteria: 'Full-volume TM2: All objects at full volume within thresholds (>=99.5% master); within cutover window', owner: 'MAP Object Owners, Finance', targetDate: '2027-03-05', status: 'In Progress', score: 0, signOff: 'Pending' },
+      { id: 'MR-G5', projectId: P, domain: 'Wave 1 Gate G5', criteria: 'GLS: Timed staged cutover simulation with rollback; data validated', owner: 'MAP Steering Committee', targetDate: '2027-03-25', status: 'In Progress', score: 0, signOff: 'Pending' },
+      { id: 'MR-G6', projectId: P, domain: 'Wave 1 Gate G6', criteria: 'Go/No-Go: Before S/4HANA is released to the DCs; no open Critical data defects', owner: 'MAP Steering Committee', targetDate: '2027-04-02', status: 'In Progress', score: 0, signOff: 'Pending' },
+      { id: 'MR-G7', projectId: P, domain: 'Wave 1 Gate G7', criteria: 'Go-live data accepted: Stock and balances loaded, reconciled and signed off (100% PRD threshold)', owner: 'MAP Business Heads, Finance', targetDate: '2027-04-16', status: 'In Progress', score: 0, signOff: 'Pending' },
+      { id: 'MR-G8', projectId: P, domain: 'Wave 1 Gate G8', criteria: 'Wave 1 data closure: Assets validated; no open Critical/High defects; assets packaged for Wave 2 reuse', owner: 'MAP Project Lead', targetDate: '2027-04-30', status: 'In Progress', score: 0, signOff: 'Pending' },
+      { id: 'MR-W2A', projectId: P, domain: 'Wave 2 Gate W2-A..E', criteria: 'Wave 2 per go-live gates (10w Design, 5w Full-Vol TM, 2w GLS, Go/No-Go, +1w Data Accepted)', owner: 'MAP & Groupsoft', targetDate: '2027-07-31', status: 'In Progress', score: 0, signOff: 'Pending' }
+    ];
+
+    const resources = [
+      { id: 'MR-RES-01', projectId: P, empId: 'GS-PM-01', name: 'Siba Rath', role: 'Project Manager (110d W1 / 140d W2 / 250d Total)', module: 'PMO', location: 'Onsite, Jakarta', allocPct: 100, utilization: 100, timesheet: 'Submitted', deliveryStatus: 'On Track' },
+      { id: 'MR-RES-02', projectId: P, empId: 'GS-FI-01', name: 'FICO consultant 1 [TBD]', role: 'FICO Consultant (110d W1 / 140d W2 / 250d Total)', module: 'SAP FI – Financial Accounting', location: 'Onsite', allocPct: 100, utilization: 95, timesheet: 'Pending', deliveryStatus: 'On Track' },
+      { id: 'MR-RES-03', projectId: P, empId: 'GS-FI-02', name: 'FICO consultant 2 [TBD]', role: 'FICO Consultant (100d W1 / 140d W2 / 240d Total)', module: 'SAP CO – Controlling', location: 'Onsite and offshore', allocPct: 100, utilization: 95, timesheet: 'Pending', deliveryStatus: 'On Track' },
+      { id: 'MR-RES-04', projectId: P, empId: 'GS-LG-01', name: 'Logistics consultant 1 [TBD]', role: 'Logistics Consultant (100d W1 / 140d W2 / 240d Total)', module: 'SAP MM – Materials Management', location: 'Onsite', allocPct: 100, utilization: 95, timesheet: 'Pending', deliveryStatus: 'On Track' },
+      { id: 'MR-RES-05', projectId: P, empId: 'GS-LG-02', name: 'Logistics consultant 2 [TBD]', role: 'Logistics Consultant (100d W1 / 140d W2 / 240d Total)', module: 'SAP SD – Sales and Distribution', location: 'Onsite and offshore', allocPct: 100, utilization: 95, timesheet: 'Pending', deliveryStatus: 'On Track' },
+      { id: 'MR-RES-06', projectId: P, empId: 'GS-AB-01', name: 'ABAP developers (2) [TBD]', role: 'ABAP Developers x2 (160d W1 / 280d W2 / 440d Total)', module: 'SAP ABAP', location: 'Onsite', allocPct: 100, utilization: 100, timesheet: 'Pending', deliveryStatus: 'On Track' },
+      { id: 'MR-RES-07', projectId: P, empId: 'GS-ID-FI', name: 'Local FICO consultant [TBD]', role: 'Local FICO Consultant (100d W1 / 140d W2 / 240d Total)', module: 'SAP FI – Financial Accounting', location: 'Indonesia-based', allocPct: 100, utilization: 95, timesheet: 'Pending', deliveryStatus: 'On Track' },
+      { id: 'MR-RES-08', projectId: P, empId: 'GS-ID-LG', name: 'Local Logistics consultant [TBD]', role: 'Local Logistics Consultant (100d W1 / 140d W2 / 240d Total)', module: 'SAP Retail', location: 'Indonesia-based', allocPct: 100, utilization: 95, timesheet: 'Pending', deliveryStatus: 'On Track' },
+      { id: 'MR-RES-09', projectId: P, empId: 'GS-RET-01', name: 'Bharani Krishnan', role: 'Retail SME (25d W1 / 5d W2 / 30d Total)', module: 'SAP Retail', location: 'Onsite, key milestones', allocPct: 50, utilization: 50, timesheet: 'Submitted', deliveryStatus: 'On Track' },
+      { id: 'MR-RES-10', projectId: P, empId: 'GS-DL-01', name: 'Vijay Shedge', role: 'Delivery Lead (35d W1 / 35d W2 / 70d Total)', module: 'SAP Data Migration', location: 'Offshore; onsite at go-live', allocPct: 50, utilization: 50, timesheet: 'Submitted', deliveryStatus: 'On Track' }
+    ];
+
+    const assumptions = [
+      { id: 'MR-G01', projectId: P, description: 'MAP selects and approves the migration tool by 30 Nov 2026; signature by 4 Dec 2026; mobilisation 7 Dec 2026.', owner: 'MAP Steering Committee', validationDate: '2026-11-30', status: 'Pending Validation' },
+      { id: 'MR-G02', projectId: P, description: 'MAP owns and runs SIT, UAT, end-user training and hypercare, scheduled around Groupsoft test migrations and GLS.', owner: 'MAP Project Lead', validationDate: '2026-12-07', status: 'Validated' },
+      { id: 'MR-G04', projectId: P, description: 'The Selected Migration Tool covers the tool objects in Section 4; otherwise the effect on effort is agreed at final design.', owner: 'Siba Rath', validationDate: '2027-01-08', status: 'Pending Validation' },
+      { id: 'MR-G05', projectId: P, description: 'Wave 2 go-lives follow MAP roadmap (Jul, Aug, Sep, Oct 2027); changes in dates or SBU grouping go through change control.', owner: 'MAP Steering Committee', validationDate: '2027-04-30', status: 'Validated' },
+      { id: 'MR-G06', projectId: P, description: 'Wave 2 reuses Wave 1 assets; new country or SBU requirements beyond Section 6 go through change control.', owner: 'Vijay Shedge', validationDate: '2027-04-30', status: 'Validated' },
+      { id: 'MR-G07', projectId: P, description: 'MAP provides environments, refreshes, access and data owners for each cycle; source data cleansing by MAP data owners.', owner: 'MAP IT & Data Owners', validationDate: '2026-12-11', status: 'Pending Validation' },
+      { id: 'MR-G08', projectId: P, description: 'MAP reviews each gate within 5 working days; acceptance is not withheld for minor defects that do not block the next gate.', owner: 'MAP Gate Approvers', validationDate: '2026-12-04', status: 'Validated' },
+      { id: 'MR-G09', projectId: P, description: 'Q1 2028 go-lives (MAA India, Sports Direct Malaysia) are not included unless added by change control.', owner: 'MAP Steering Committee', validationDate: '2026-12-04', status: 'Validated' },
+      { id: 'MR-G10', projectId: P, description: 'No migration of historical closed transactions beyond the agreed 33 Groupsoft objects.', owner: 'Siba Rath', validationDate: '2026-12-04', status: 'Validated' }
+    ];
+
+    const dependencies = [
+      { id: 'MR-G03', projectId: P, description: 'MAP migrates Merchandise Hierarchy, Merchandise Category, Article Master, BOM and Site masters before Groupsoft dependent loads.', workstream: 'MAP Master Data', owner: 'MAP Data Team', requiredBy: '2027-02-01', status: 'On Track', affectsMilestone: true },
+      { id: 'MR-DEP-TOOL', projectId: P, description: 'Migration Tool selection & SOW signature required prior to Dec 7 mobilisation (G1).', workstream: 'PMO / Procurement', owner: 'MAP Steering Committee', requiredBy: '2026-11-30', status: 'On Track', affectsMilestone: true }
+    ];
+
+    const cutover = [
+      { id: 'MR-CUT-10', projectId: P, seq: 10, activity: 'Master data early load & incremental ECC sync + Mapping rule validation in tool', workstream: 'SAP Data Migration', owner: 'Siba Rath', plannedStart: '2027-03-25', plannedFinish: '2027-03-31', actualStart: '', actualEnd: '', dependency: 'MR-ACT-06', status: 'Not Started', criticality: 'Critical', goNoGo: 'Pending', remarks: 'Hybrid scope: validate mapping rules post MAP master data completion' },
+      { id: 'MR-CUT-20', projectId: P, seq: 20, activity: 'Go/No-Go (G6) & March 31, 2027 Ending Balance Cutoff (Inventory IM/WM, Open PO/SO/STO)', workstream: 'Inventory & Logistics', owner: 'Siba Rath', plannedStart: '2027-03-31', plannedFinish: '2027-04-01', actualStart: '', actualEnd: '', dependency: 'MR-CUT-10', status: 'Not Started', criticality: 'Critical', goNoGo: 'Pending', remarks: 'Load ending balances of March 2027; new user transactions start 1 Apr 2027' },
+      { id: 'MR-CUT-30', projectId: P, seq: 30, activity: 'Finance Cutover (AP, AR, GL Balances, GL Open Items, GR/IR, Jan–Mar P&L) & Legal Entity Audit Proof', workstream: 'SAP FI – Financial Accounting', owner: 'FICO Lead', plannedStart: '2027-04-01', plannedFinish: '2027-04-09', actualStart: '', actualEnd: '', dependency: 'MR-CUT-20', status: 'Not Started', criticality: 'Critical', goNoGo: 'Pending', remarks: 'Audit proof of initial document posting per legal entity matching ECC to S/4HANA' },
+      { id: 'MR-CUT-40', projectId: P, seq: 40, activity: 'Fixed Assets Cutover (Dec 2026 Acq/Accum + Jan–Mar 2027 Additions/Deductions & FISCAL Excel)', workstream: 'SAP FI – Financial Accounting', owner: 'FICO Lead', plannedStart: '2027-04-09', plannedFinish: '2027-04-30', actualStart: '', actualEnd: '', dependency: 'MR-CUT-30', status: 'Not Started', criticality: 'High', goNoGo: 'Pending', remarks: '400k Asset Masters & balances validated for G7 / G8' }
+    ];
+
+    const moduleActivities = [
+      { id: 'MR-MOD-01', projectId: P, module: 'SAP FI – Financial Accounting', activity: 'Mapping specification', owner: 'FICO Consultant 1', status: 'In Progress', completion: 30, plannedEnd: '2027-01-08', rag: 'Green', remarks: 'GL, AP, AR, GR/IR, P&L & Legal Entity Audit Proof rules' },
+      { id: 'MR-MOD-02', projectId: P, module: 'SAP FI – Financial Accounting', activity: 'Configuration', owner: 'Local FICO Consultant', status: 'Not Started', completion: 0, plannedEnd: '2027-01-29', rag: 'Green', remarks: 'Asset Masters (Dec 2026 + Jan-Mar 2027) & Posting Engine Accruals' },
+      { id: 'MR-MOD-03', projectId: P, module: 'SAP CO – Controlling', activity: 'Fit-Gap analysis', owner: 'FICO Consultant 2', status: 'In Progress', completion: 40, plannedEnd: '2027-01-08', rag: 'Green', remarks: 'PC/CC Hierarchies (SETS), Internal Orders & IO Accruals' },
+      { id: 'MR-MOD-04', projectId: P, module: 'SAP MM – Materials Management', activity: 'Mapping specification', owner: 'Logistics Consultant 1', status: 'In Progress', completion: 25, plannedEnd: '2027-01-08', rag: 'Green', remarks: 'Open PO (20k), Purchase Info Records & Inventory IM (800k)' },
+      { id: 'MR-MOD-05', projectId: P, module: 'SAP SD – Sales and Distribution', activity: 'Mapping specification', owner: 'Logistics Consultant 2', status: 'In Progress', completion: 25, plannedEnd: '2027-01-08', rag: 'Green', remarks: 'Open SO (6k), Customer Credit Limit & Pricing Conditions' },
+      { id: 'MR-MOD-06', projectId: P, module: 'SAP LE – Logistics Execution', activity: 'Unit testing', owner: 'Logistics Consultant 1', status: 'Not Started', completion: 0, plannedEnd: '2027-02-12', rag: 'Green', remarks: 'Open STOs (100k) & Logistics Price Master TM1' },
+      { id: 'MR-MOD-07', projectId: P, module: 'SAP WM – Warehouse Management', activity: 'Integration testing', owner: 'Logistics Consultant 2', status: 'Not Started', completion: 0, plannedEnd: '2027-03-05', rag: 'Green', remarks: 'Inventory WM (300k) full-volume TM2 & DC cutover' },
+      { id: 'MR-MOD-08', projectId: P, module: 'SAP Retail', activity: 'Business process approval', owner: 'Bharani Krishnan', status: 'In Progress', completion: 50, plannedEnd: '2027-01-08', rag: 'Amber', remarks: 'Article & Site (850M), Class/Char, MC, Assortment/Listing (FnB/FoodHall)' }
+    ];
+
+    const techActivities = [
+      { id: 'MR-TECH-01', projectId: P, workstream: 'SAP Data Migration', activity: 'Tool Selection & Coverage Confirmation (G1)', owner: 'Siba Rath', dependency: '-', testingStatus: 'In Progress', approval: 'Pending', completion: 50, status: 'In Progress', rag: 'Green' },
+      { id: 'MR-TECH-02', projectId: P, workstream: 'SAP ABAP', activity: 'Build Load Programs, Cockpit Projects & Validation Reports (D04/D05)', owner: 'ABAP Developers (2)', dependency: 'MR-TECH-01', testingStatus: 'Not Started', approval: 'Pending', completion: 0, status: 'Not Started', rag: 'Green' },
+      { id: 'MR-TECH-03', projectId: P, workstream: 'SAP Solution Manager / Cloud ALM', activity: 'Test Migration Evidence & Defect Tracking (TM1 / TM2)', owner: 'Vijay Shedge', dependency: 'MR-TECH-02', testingStatus: 'Not Started', approval: 'Pending', completion: 0, status: 'Not Started', rag: 'Green' },
+      { id: 'MR-TECH-04', projectId: P, workstream: 'SAP BASIS', activity: 'Environments, Refreshes, Freeze & Posting-Lock Cutover Support', owner: 'MAP IT / BASIS', dependency: 'MR-TECH-01', testingStatus: 'Not Started', approval: 'Pending', completion: 0, status: 'Not Started', rag: 'Green' }
+    ];
+
+    return { project, tasks, moduleActivities, techActivities, dataMigrations, deliverables, goliveChecklist, resources, assumptions, dependencies, cutover };
+  }
+
+  function createDemoData() {
+    const mr = createMapRiseBundle();
+    return {
+      selectedProjectId: 'PRJ-MAP-RISE',
+      activeView: 'dashboard',
+      dashboardMode: 'executive',
+      projects: [mr.project],
+      tasks: [...mr.tasks],
+      moduleActivities: [...mr.moduleActivities],
+      techActivities: [...mr.techActivities],
+      fitGaps: [],
+      dataMigrations: [...mr.dataMigrations],
+      wricef: [],
+      testCases: [],
+      raid: {
+        risks: [],
+        assumptions: [...mr.assumptions],
+        issues: [],
+        dependencies: [...mr.dependencies]
+      },
+      deliverables: [...mr.deliverables],
+      resources: [...mr.resources],
+      cutover: [...mr.cutover],
+      goliveChecklist: [...mr.goliveChecklist],
+      hypercare: [],
+      financials: [],
+      customModules: [...DEFAULT_FUNCTIONAL_MODULES],
+      savedFilters: [
+        { name: 'Critical & Delayed', status: 'ALL', rag: 'Red', priority: 'Critical', overdueOnly: true },
+        { name: 'Blocked Items', status: 'Blocked', rag: 'ALL', priority: 'ALL', overdueOnly: false }
+      ]
+    };
+  }
+
+  // --- State Load / Save ---
+  let APP_STATE = null;
+  function normalizeState(s) {
+    const arrKeys = ['projects','tasks','moduleActivities','techActivities','fitGaps','dataMigrations','wricef','testCases','deliverables','resources','cutover','goliveChecklist','hypercare','financials','customModules','savedFilters'];
+    arrKeys.forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+    if (!s.raid || typeof s.raid !== 'object') s.raid = {};
+    ['risks','assumptions','issues','dependencies'].forEach(rk => { if (!Array.isArray(s.raid[rk])) s.raid[rk] = []; });
+    if (s.customModules.length === 0) s.customModules = [...DEFAULT_FUNCTIONAL_MODULES];
+    return s;
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.projects) && parsed.projects.length > 0) {
+          const existingMrDm = (parsed.dataMigrations || []).filter(d => d.projectId === 'PRJ-MAP-RISE');
+          if (!parsed.projects.some(p => p.id === 'PRJ-MAP-RISE') || existingMrDm.length === 0 || !existingMrDm[0]?.scopeCategory) {
+            const mr = createMapRiseBundle();
+            if (!parsed.projects.some(p => p.id === 'PRJ-MAP-RISE')) {
+              parsed.projects.unshift(mr.project);
+              parsed.tasks = [...(parsed.tasks || []), ...mr.tasks];
+              parsed.deliverables = [...(parsed.deliverables || []), ...mr.deliverables];
+              parsed.goliveChecklist = [...(parsed.goliveChecklist || []), ...mr.goliveChecklist];
+              parsed.resources = [...(parsed.resources || []), ...mr.resources];
+              parsed.raid = parsed.raid || { risks: [], assumptions: [], issues: [], dependencies: [] };
+              parsed.raid.assumptions = [...(parsed.raid.assumptions || []), ...mr.assumptions];
+              parsed.raid.dependencies = [...(parsed.raid.dependencies || []), ...mr.dependencies];
+            }
+            parsed.dataMigrations = [...(parsed.dataMigrations || []).filter(d => d.projectId !== 'PRJ-MAP-RISE'), ...mr.dataMigrations];
+            parsed.cutover = [...(parsed.cutover || []).filter(c => c.projectId !== 'PRJ-MAP-RISE'), ...mr.cutover];
+            parsed.selectedProjectId = 'PRJ-MAP-RISE';
+          }
+          if (false) {
+            const mr = createMapRiseBundle();
+            parsed.projects.unshift(mr.project);
+            parsed.tasks = [...(parsed.tasks || []), ...mr.tasks];
+            parsed.dataMigrations = [...(parsed.dataMigrations || []), ...mr.dataMigrations];
+            parsed.deliverables = [...(parsed.deliverables || []), ...mr.deliverables];
+            parsed.goliveChecklist = [...(parsed.goliveChecklist || []), ...mr.goliveChecklist];
+            parsed.resources = [...(parsed.resources || []), ...mr.resources];
+            parsed.raid = parsed.raid || { risks: [], assumptions: [], issues: [], dependencies: [] };
+            parsed.raid.assumptions = [...(parsed.raid.assumptions || []), ...mr.assumptions];
+            parsed.raid.dependencies = [...(parsed.raid.dependencies || []), ...mr.dependencies];
+            parsed.cutover = [...(parsed.cutover || []), ...mr.cutover];
+            parsed.selectedProjectId = 'PRJ-MAP-RISE';
+          }
+          const demoIds = ['PRJ-MAP-001', 'PRJ-APAC-002'];
+          if (parsed.projects.some(p => demoIds.includes(p.id))) {
+            parsed.projects = parsed.projects.filter(p => !demoIds.includes(p.id));
+            ['tasks','moduleActivities','techActivities','fitGaps','dataMigrations','wricef','testCases','deliverables','resources','cutover','goliveChecklist','hypercare','financials'].forEach(k => {
+              if (Array.isArray(parsed[k])) parsed[k] = parsed[k].filter(x => !demoIds.includes(x.projectId));
+            });
+            if (parsed.raid) {
+              ['risks','assumptions','issues','dependencies'].forEach(rk => {
+                if (Array.isArray(parsed.raid[rk])) parsed.raid[rk] = parsed.raid[rk].filter(x => !demoIds.includes(x.projectId));
+              });
+            }
+            if (demoIds.includes(parsed.selectedProjectId)) parsed.selectedProjectId = 'PRJ-MAP-RISE';
+          }
+          if ((parsed.moduleActivities || []).filter(m => m.projectId === 'PRJ-MAP-RISE').length === 0) {
+            const mr2 = createMapRiseBundle();
+            parsed.moduleActivities = [...(parsed.moduleActivities || []), ...mr2.moduleActivities];
+            parsed.techActivities = [...(parsed.techActivities || []), ...mr2.techActivities];
+          }
+          return normalizeState(parsed);
+        }
+      }
+    } catch (e) {
+      console.warn('LocalStorage read failed, using demo state:', e);
+    }
+    return normalizeState(createDemoData());
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(APP_STATE));
+      const el = document.getElementById('save-status-text');
+      if (el) el.textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      console.warn('LocalStorage write failed:', e);
+    }
+  }
+
+  // --- Helpers ---
+  function esc(str) {
+    if (str === null || str === undefined) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function fmtCurrency(val, curr = 'USD') {
+    const n = Number(val) || 0;
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: curr, maximumFractionDigits: 0 }).format(n);
+  }
+
+  function isOverdue(plannedEnd, status) {
+    if (!plannedEnd || status === 'Completed' || status === 'Cancelled') return false;
+    return plannedEnd < TODAY_STR;
+  }
+
+  function isApproaching(plannedEnd, status) {
+    if (!plannedEnd || status === 'Completed' || status === 'Cancelled') return false;
+    const diff = (new Date(plannedEnd) - new Date(TODAY_STR)) / (1000 * 60 * 60 * 24);
+    return diff >= 0 && diff <= 7;
+  }
+
+  function ragBadge(rag) {
+    const r = rag || 'Green';
+    const cls = r === 'Red' ? 'rag-red' : r === 'Amber' ? 'rag-amber' : 'rag-green';
+    return `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold inline-block ${cls}">${esc(r)}</span>`;
+  }
+
+  function statusBadge(status) {
+    const map = {
+      'Completed': 'bg-emerald-100 text-emerald-800',
+      'Approved': 'bg-emerald-100 text-emerald-800',
+      'Passed': 'bg-emerald-100 text-emerald-800',
+      'Pass': 'bg-emerald-100 text-emerald-800',
+      'Ready': 'bg-emerald-100 text-emerald-800',
+      'Resolved': 'bg-emerald-100 text-emerald-800',
+      'In Progress': 'bg-blue-100 text-blue-800',
+      'Pending Review': 'bg-amber-100 text-amber-800',
+      'In Review': 'bg-amber-100 text-amber-800',
+      'On Hold': 'bg-amber-100 text-amber-800',
+      'At Risk': 'bg-amber-100 text-amber-800',
+      'Blocked': 'bg-rose-100 text-rose-800',
+      'Fail': 'bg-rose-100 text-rose-800',
+      'Delayed': 'bg-rose-100 text-rose-800',
+      'Open': 'bg-rose-100 text-rose-800',
+      'Not Started': 'bg-slate-100 text-slate-700',
+      'Pending': 'bg-slate-100 text-slate-700',
+      'Cancelled': 'bg-slate-200 text-slate-500 line-through'
+    };
+    const cls = map[status] || 'bg-slate-100 text-slate-700';
+    return `<span class="px-2 py-0.5 rounded text-[11px] font-semibold inline-block ${cls}">${esc(status || '-')}</span>`;
+  }
+
+  function filterByProject(arr) {
+    if (!Array.isArray(arr)) return [];
+    if (APP_STATE.selectedProjectId === 'ALL') return arr;
+    return arr.filter(x => x.projectId === APP_STATE.selectedProjectId);
+  }
+
+  function showToast(msg, type = 'success') {
+    const container = document.getElementById('toast-container');
+    const div = document.createElement('div');
+    const bg = type === 'error' ? 'bg-rose-600' : type === 'warn' ? 'bg-amber-600' : 'bg-sap-navy';
+    div.className = `${bg} text-white px-4 py-2.5 rounded-lg shadow-lg text-xs font-medium flex items-center gap-2 transition-opacity`;
+    div.textContent = msg;
+    container.appendChild(div);
+    setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 300); }, 2800);
+  }
+
+  // --- Dynamic KPI & Alert Engine ---
+  function computeAllKPIs() {
+    const tasks = filterByProject(APP_STATE.tasks);
+    const totalTasks = tasks.length;
+    const completedTasks = tasks.filter(t => t.status === 'Completed').length;
+    const inProgressTasks = tasks.filter(t => t.status === 'In Progress').length;
+    const notStartedTasks = tasks.filter(t => t.status === 'Not Started').length;
+    const blockedTasks = tasks.filter(t => t.status === 'Blocked').length;
+    const overdueTasks = tasks.filter(t => isOverdue(t.plannedEnd, t.status));
+    const overallCompletion = totalTasks ? Math.round(tasks.reduce((s, t) => s + (Number(t.completion) || 0), 0) / totalTasks) : 0;
+
+    const risks = filterByProject(APP_STATE.raid.risks).filter(r => r.status !== 'Closed');
+    const issues = filterByProject(APP_STATE.raid.issues).filter(i => i.status !== 'Closed');
+    const criticalIssues = issues.filter(i => i.priority === 'Critical');
+    const deps = filterByProject(APP_STATE.raid.dependencies).filter(d => d.status === 'Delayed' || d.affectsMilestone);
+
+    const deliverables = filterByProject(APP_STATE.deliverables);
+    const pendingDeliverables = deliverables.filter(d => d.status !== 'Approved');
+
+    const tests = filterByProject(APP_STATE.testCases);
+    const sitTests = tests.filter(t => t.cycle.includes('SIT'));
+    const uatTests = tests.filter(t => t.cycle.includes('UAT'));
+    const sitPct = sitTests.length ? Math.round((sitTests.filter(t => t.result === 'Pass').length / sitTests.length) * 100) : 0;
+    const uatPct = uatTests.length ? Math.round((uatTests.filter(t => t.result === 'Pass').length / uatTests.length) * 100) : 0;
+
+    const dms = filterByProject(APP_STATE.dataMigrations);
+    const totalExt = dms.reduce((s, d) => s + (Number(d.extracted) || 0), 0);
+    const totalLoaded = dms.reduce((s, d) => s + (Number(d.loaded) || 0), 0);
+    const dmPct = totalExt ? Math.round((totalLoaded / totalExt) * 100) : 0;
+
+    const wricef = filterByProject(APP_STATE.wricef);
+    const wricefDone = wricef.filter(w => w.devStatus === 'Completed' && w.utStatus === 'Passed').length;
+    const wricefPct = wricef.length ? Math.round((wricefDone / wricef.length) * 100) : 0;
+
+    const resources = filterByProject(APP_STATE.resources);
+    const avgUtil = resources.length ? Math.round(resources.reduce((s, r) => s + (Number(r.utilization) || 0), 0) / resources.length) : 0;
+
+    let daysToGoLive = '-';
+    const activePrj = APP_STATE.selectedProjectId === 'ALL' ? APP_STATE.projects[0] : APP_STATE.projects.find(p => p.id === APP_STATE.selectedProjectId);
+    if (activePrj && activePrj.plannedGoLive) {
+      daysToGoLive = Math.ceil((new Date(activePrj.plannedGoLive) - new Date(TODAY_STR)) / (1000 * 60 * 60 * 24));
+    }
+
+    const alertsCount = overdueTasks.length + blockedTasks + criticalIssues.length + pendingDeliverables.filter(d => d.status === 'Pending Review').length;
+    const badgeEl = document.getElementById('alert-badge-count');
+    if (badgeEl) badgeEl.textContent = alertsCount;
+
+    return {
+      totalTasks, completedTasks, inProgressTasks, notStartedTasks, blockedTasks,
+      overdueTasks, overallCompletion, openRisks: risks.length, openCriticalIssues: criticalIssues.length,
+      pendingDeliverables: pendingDeliverables.length, sitPct, uatPct, dmPct, wricefPct, avgUtil,
+      daysToGoLive, alertsCount, risks, issues, deps, activePrj
+    };
+  }
+
+  // --- Chart Management ---
+  const activeCharts = {};
+  function destroyCharts() {
+    Object.keys(activeCharts).forEach(k => {
+      if (activeCharts[k]) { activeCharts[k].destroy(); delete activeCharts[k]; }
+    });
+  }
+
+  function makeChart(canvasId, config) {
+    try {
+      if (typeof Chart === 'undefined') return;
+      const el = document.getElementById(canvasId);
+      if (!el) return;
+      if (activeCharts[canvasId]) activeCharts[canvasId].destroy();
+      activeCharts[canvasId] = new Chart(el.getContext('2d'), config);
+    } catch (err) {
+      console.warn('Chart render skipped:', canvasId, err);
+    }
+  }
+
+  // --- Navigation & Layout ---
+  function renderSidebar() {
+    const nav = document.getElementById('sidebar-nav');
+    nav.innerHTML = NAV_ITEMS.map(item => `
+      <button data-nav="${item.id}" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs text-left transition ${APP_STATE.activeView === item.id ? 'active' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}">
+        <span class="text-sm">${item.icon}</span>
+        <span class="truncate">${esc(item.label)}</span>
+      </button>
+    `).join('');
+
+    nav.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        APP_STATE.activeView = btn.getAttribute('data-nav');
+        saveState();
+        renderAll();
+        const sb = document.getElementById('sidebar');
+        if (window.innerWidth < 768) sb.classList.add('-translate-x-full');
+      });
+    });
+
+    const prjSel = document.getElementById('global-project-select');
+    prjSel.innerHTML = `<option value="ALL">All Projects (Program View)</option>` +
+      APP_STATE.projects.map(p => `<option value="${esc(p.id)}" ${APP_STATE.selectedProjectId === p.id ? 'selected' : ''}>${esc(p.id)} — ${esc(p.name)}</option>`).join('');
+    prjSel.value = APP_STATE.selectedProjectId;
+  }
+
+  function renderAll() {
+    destroyCharts();
+    renderSidebar();
+    computeAllKPIs();
+    const currentNav = NAV_ITEMS.find(n => n.id === APP_STATE.activeView) || NAV_ITEMS[0];
+    document.getElementById('page-title').textContent = currentNav.label;
+    const container = document.getElementById('view-container');
+
+    switch (APP_STATE.activeView) {
+      case 'dashboard': renderDashboard(container); break;
+      case 'projects': renderProjects(container); break;
+      case 'plan': renderProjectPlan(container); break;
+      case 'modules': renderModuleTrackers(container); break;
+      case 'technical': renderTechnicalWorkstreams(container); break;
+      case 'fitgap': renderFitGap(container); break;
+      case 'datamigration': renderDataMigration(container); break;
+      case 'wricef': renderWricef(container); break;
+      case 'testing': renderTesting(container); break;
+      case 'raid': renderRaid(container); break;
+      case 'deliverables': renderDeliverables(container); break;
+      case 'resources': renderResources(container); break;
+      case 'cutover': renderCutover(container); break;
+      case 'golive': renderGoLive(container); break;
+      case 'hypercare': renderHypercare(container); break;
+      case 'financials': renderFinancials(container); break;
+      case 'reports': renderReports(container); break;
+      case 'settings': renderSettings(container); break;
+      default: renderDashboard(container);
+    }
+  }
+
+  // --- 1. EXECUTIVE DASHBOARD (+ CXO Toggle) ---
+  function renderDashboard(container) {
+    const k = computeAllKPIs();
+    const isCxo = APP_STATE.dashboardMode === 'cxo';
+
+    const kpiCards = [
+      { label: 'Total Project Activities', val: k.totalTasks, sub: 'SAP Activate Plan', color: 'text-sap-dark' },
+      { label: 'Completed Activities', val: k.completedTasks, sub: `${k.totalTasks ? Math.round((k.completedTasks/k.totalTasks)*100) : 0}% of count`, color: 'text-emerald-600' },
+      { label: 'In-Progress Activities', val: k.inProgressTasks, sub: 'Active execution', color: 'text-blue-600' },
+      { label: 'Not Started Activities', val: k.notStartedTasks, sub: 'Upcoming phases', color: 'text-slate-600' },
+      { label: 'Overdue Activities', val: k.overdueTasks.length, sub: 'Past planned end', color: k.overdueTasks.length ? 'text-rose-600' : 'text-emerald-600' },
+      { label: 'Overall Completion %', val: k.overallCompletion + '%', sub: 'Weighted task avg', color: 'text-sap-blue' },
+      { label: 'Open Critical Issues', val: k.openCriticalIssues, sub: 'Immediate escalation', color: k.openCriticalIssues ? 'text-rose-600' : 'text-emerald-600' },
+      { label: 'Open Risks', val: k.openRisks, sub: 'Active RAID register', color: 'text-amber-600' },
+      { label: 'Pending Deliverables', val: k.pendingDeliverables, sub: 'Awaiting sign-off', color: 'text-amber-600' },
+      { label: 'SIT Completion %', val: k.sitPct + '%', sub: 'Pass rate', color: 'text-indigo-600' },
+      { label: 'UAT Completion %', val: k.uatPct + '%', sub: 'Business validation', color: 'text-indigo-600' },
+      { label: 'Data Migration %', val: k.dmPct + '%', sub: 'Records loaded', color: 'text-teal-600' },
+      { label: 'WRICEF Completion %', val: k.wricefPct + '%', sub: 'Dev + UT passed', color: 'text-cyan-600' },
+      { label: 'Resource Utilization %', val: k.avgUtil + '%', sub: 'Team capacity', color: k.avgUtil > 100 ? 'text-rose-600' : 'text-emerald-600' },
+      { label: 'Days to Go-Live', val: k.daysToGoLive, sub: k.activePrj ? k.activePrj.plannedGoLive : '', color: 'text-sap-navy' }
+    ];
+
+    container.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-sap-border shadow-sm">
+        <div>
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Program Scope: ${esc(k.activePrj ? k.activePrj.name : 'All Projects')}</div>
+          <div class="text-xs text-slate-600 mt-0.5">All KPIs &amp; charts dynamically calculated from live tracker records.</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="dash-mode-exec" class="px-3 py-1.5 text-xs font-semibold rounded-md ${!isCxo ? 'bg-sap-blue text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">PMO Executive View</button>
+          <button id="dash-mode-cxo" class="px-3 py-1.5 text-xs font-semibold rounded-md ${isCxo ? 'bg-sap-navy text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">CXO / SteerCo Summary</button>
+        </div>
+      </div>
+
+      ${isCxo ? renderCxoBanner(k) : ''}
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        ${kpiCards.map(c => `
+          <div class="bg-white rounded-xl border border-sap-border p-3.5 shadow-sm">
+            <div class="text-[11px] font-semibold text-slate-500 truncate">${esc(c.label)}</div>
+            <div class="text-2xl font-bold mt-1 ${c.color}">${esc(c.val)}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5 truncate">${esc(c.sub)}</div>
+          </div>
+        `).join('')}
+      </div>
+
+      <!-- 10 Interactive Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+          <h3 class="text-xs font-bold text-sap-dark uppercase tracking-wider mb-2">1. Overall Project Progress</h3>
+          <div class="relative h-64"><canvas id="chart-overall-progress"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+          <h3 class="text-xs font-bold text-sap-dark uppercase tracking-wider mb-2">2. Phase-wise Completion (%)</h3>
+          <div class="relative h-64"><canvas id="chart-phase-completion"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+          <h3 class="text-xs font-bold text-sap-dark uppercase tracking-wider mb-2">3. Module-wise Progress (%)</h3>
+          <div class="relative h-72"><canvas id="chart-module-progress"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+          <h3 class="text-xs font-bold text-sap-dark uppercase tracking-wider mb-2">4. Task Status Distribution</h3>
+          <div class="relative h-72"><canvas id="chart-task-status"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+          <h3 class="text-xs font-bold text-sap-dark uppercase tracking-wider mb-2">5. Planned vs Actual Progress Trend</h3>
+          <div class="relative h-64"><canvas id="chart-planned-actual"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+          <h3 class="text-xs font-bold text-sap-dark uppercase tracking-wider mb-2">6. Open Issues by Priority</h3>
+          <div class="relative h-64"><canvas id="chart-issues-priority"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+          <h3 class="text-xs font-bold text-sap-dark uppercase tracking-wider mb-2">7. Risk Distribution Matrix (Probability vs Impact)</h3>
+          <div id="risk-matrix-container" class="h-64 flex flex-col justify-center"></div>
+        </div>
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+          <h3 class="text-xs font-bold text-sap-dark uppercase tracking-wider mb-2">8. Resource Allocation &amp; Utilization (%)</h3>
+          <div class="relative h-64"><canvas id="chart-resource-alloc"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+          <h3 class="text-xs font-bold text-sap-dark uppercase tracking-wider mb-2">9. Testing Progress Breakdown</h3>
+          <div class="relative h-64"><canvas id="chart-testing-progress"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+          <h3 class="text-xs font-bold text-sap-dark uppercase tracking-wider mb-2">10. Data Migration Progress by Object</h3>
+          <div class="relative h-64"><canvas id="chart-dm-progress"></canvas></div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('dash-mode-exec').addEventListener('click', () => { APP_STATE.dashboardMode = 'executive'; saveState(); renderDashboard(container); });
+    document.getElementById('dash-mode-cxo').addEventListener('click', () => { APP_STATE.dashboardMode = 'cxo'; saveState(); renderDashboard(container); });
+
+    initDashboardCharts(k);
+  }
+
+  function renderCxoBanner(k) {
+    const fins = filterByProject(APP_STATE.financials);
+    const totalBudget = fins.reduce((s, f) => s + Number(f.approvedBudget || 0), 0);
+    const totalActual = fins.reduce((s, f) => s + Number(f.actualCost || 0), 0);
+    const totalForecast = fins.reduce((s, f) => s + Number(f.forecastCost || 0), 0);
+    return `
+      <div class="bg-sap-navy text-white rounded-xl p-5 shadow-md space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
+          <div>
+            <h2 class="text-base font-bold">CXO / Steering Committee Executive Brief</h2>
+            <p class="text-xs text-slate-300">Consolidated Program Health, Budget, Key Risks &amp; Decisions Required</p>
+          </div>
+          <div>${ragBadge(k.activePrj ? k.activePrj.rag : 'Amber')}</div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div class="bg-slate-800/70 rounded-lg p-3 space-y-1">
+            <div class="font-bold text-slate-300 uppercase text-[10px]">Financials (Approved vs Forecast)</div>
+            <div class="text-lg font-bold">${fmtCurrency(totalActual)} <span class="text-xs font-normal text-slate-400">spent of ${fmtCurrency(totalBudget)}</span></div>
+            <div class="text-slate-300">Forecast at Completion: <span class="font-semibold ${totalForecast > totalBudget ? 'text-rose-300' : 'text-emerald-300'}">${fmtCurrency(totalForecast)}</span></div>
+          </div>
+          <div class="bg-slate-800/70 rounded-lg p-3 space-y-1">
+            <div class="font-bold text-slate-300 uppercase text-[10px]">Decisions Required from SteerCo</div>
+            <ul class="list-disc pl-4 space-y-1 text-slate-200">
+              ${k.openCriticalIssues ? `<li>Escalate POS vendor SSL cert (${k.openCriticalIssues} critical issue)</li>` : ''}
+              ${k.pendingDeliverables ? `<li>Approve ${k.pendingDeliverables} pending phase deliverables</li>` : '<li>No pending SteerCo decisions</li>'}
+            </ul>
+          </div>
+          <div class="bg-slate-800/70 rounded-lg p-3 space-y-1">
+            <div class="font-bold text-slate-300 uppercase text-[10px]">Upcoming Milestones</div>
+            <ul class="list-disc pl-4 space-y-1 text-slate-200">
+              ${filterByProject(APP_STATE.tasks).filter(t => t.status !== 'Completed').slice(0, 3).map(t => `<li>${esc(t.activity)} (${esc(t.plannedEnd)})</li>`).join('')}
+            </ul>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function initDashboardCharts(k) {
+    const tasks = filterByProject(APP_STATE.tasks);
+    const modActs = filterByProject(APP_STATE.moduleActivities);
+    const tests = filterByProject(APP_STATE.testCases);
+    const dms = filterByProject(APP_STATE.dataMigrations);
+    const res = filterByProject(APP_STATE.resources);
+
+    // 1. Overall Progress Donut
+    makeChart('chart-overall-progress', {
+      type: 'doughnut',
+      data: {
+        labels: ['Completed %', 'Remaining %'],
+        datasets: [{ data: [k.overallCompletion, Math.max(0, 100 - k.overallCompletion)], backgroundColor: ['#0070f2', '#e2e8f0'], borderWidth: 0 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'bottom' } } }
+    });
+
+    // 2. Phase-wise Completion
+    const phaseAvgs = SAP_PHASES.map(ph => {
+      const pts = tasks.filter(t => t.phase === ph);
+      return pts.length ? Math.round(pts.reduce((s, t) => s + Number(t.completion || 0), 0) / pts.length) : 0;
+    });
+    makeChart('chart-phase-completion', {
+      type: 'bar',
+      data: { labels: SAP_PHASES, datasets: [{ label: 'Completion %', data: phaseAvgs, backgroundColor: '#0070f2', borderRadius: 4 }] },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+    });
+
+    // 3. Module-wise Progress Horizontal Bar
+    const modNames = [...new Set(modActs.map(m => m.module.replace('SAP ', '').split(' – ')[0]))];
+    const modAvgs = modNames.map(short => {
+      const items = modActs.filter(m => m.module.replace('SAP ', '').split(' – ')[0] === short);
+      return items.length ? Math.round(items.reduce((s, i) => s + Number(i.completion || 0), 0) / items.length) : 0;
+    });
+    makeChart('chart-module-progress', {
+      type: 'bar',
+      data: { labels: modNames, datasets: [{ label: 'Progress %', data: modAvgs, backgroundColor: '#0ea5e9', borderRadius: 4 }] },
+      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { beginAtZero: true, max: 100 } } }
+    });
+
+    // 4. Task Status Distribution Pie
+    const statusCounts = TASK_STATUSES.map(st => tasks.filter(t => t.status === st).length);
+    makeChart('chart-task-status', {
+      type: 'pie',
+      data: {
+        labels: TASK_STATUSES,
+        datasets: [{ data: statusCounts, backgroundColor: ['#94a3b8', '#3b82f6', '#f59e0b', '#ef4444', '#10b981', '#64748b'] }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+    });
+
+    // 5. Planned vs Actual Progress Line
+    makeChart('chart-planned-actual', {
+      type: 'line',
+      data: {
+        labels: SAP_PHASES,
+        datasets: [
+          { label: 'Planned %', data: [100, 100, 100, 85, 10, 0], borderColor: '#64748b', borderDash: [5, 5], tension: 0.3 },
+          { label: 'Actual %', data: phaseAvgs, borderColor: '#0070f2', backgroundColor: 'rgba(0,112,242,0.1)', fill: true, tension: 0.3 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+    });
+
+    // 6. Open Issues by Priority
+    const prioCounts = PRIORITIES.map(p => k.issues.filter(i => i.priority === p).length);
+    makeChart('chart-issues-priority', {
+      type: 'bar',
+      data: { labels: PRIORITIES, datasets: [{ label: 'Open Issues', data: prioCounts, backgroundColor: ['#ef4444', '#f97316', '#f59e0b', '#3b82f6'], borderRadius: 4 }] },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+    });
+
+    // 7. Risk Matrix (5x5 Grid)
+    const rmContainer = document.getElementById('risk-matrix-container');
+    if (rmContainer) {
+      let gridHtml = '<div class="grid grid-cols-6 gap-1 text-[10px] text-center">';
+      gridHtml += '<div></div>' + [1,2,3,4,5].map(i => `<div class="font-bold text-slate-500">Imp ${i}</div>`).join('');
+      for (let p = 5; p >= 1; p--) {
+        gridHtml += `<div class="font-bold text-slate-500 flex items-center justify-end pr-1">Prob ${p}</div>`;
+        for (let imp = 1; imp <= 5; imp++) {
+          const score = p * imp;
+          const cnt = k.risks.filter(r => Number(r.probability) === p && Number(r.impact) === imp).length;
+          const bg = score >= 15 ? 'bg-rose-100 text-rose-800 border-rose-300' : score >= 8 ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+          gridHtml += `<div class="border rounded py-2 font-bold ${bg}">${cnt > 0 ? cnt : '&middot;'}</div>`;
+        }
+      }
+      gridHtml += '</div>';
+      rmContainer.innerHTML = gridHtml;
+    }
+
+    // 8. Resource Allocation Stacked Bar
+    makeChart('chart-resource-alloc', {
+      type: 'bar',
+      data: {
+        labels: res.map(r => r.name.split(' ')[0]),
+        datasets: [
+          { label: 'Allocation %', data: res.map(r => r.allocPct), backgroundColor: '#6366f1' },
+          { label: 'Utilization %', data: res.map(r => r.utilization), backgroundColor: res.map(r => r.utilization > 100 ? '#ef4444' : '#10b981') }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+    });
+
+    // 9. Testing Progress Donut
+    const passed = tests.filter(t => t.result === 'Pass').length;
+    const failed = tests.filter(t => t.result === 'Fail').length;
+    const pending = tests.length - passed - failed;
+    makeChart('chart-testing-progress', {
+      type: 'doughnut',
+      data: {
+        labels: ['Passed', 'Failed / Blocked', 'Pending'],
+        datasets: [{ data: [passed, failed, pending], backgroundColor: ['#10b981', '#ef4444', '#cbd5e1'] }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'bottom' } } }
+    });
+
+    // 10. Data Migration Progress Bar
+    makeChart('chart-dm-progress', {
+      type: 'bar',
+      data: {
+        labels: dms.map(d => d.object.split(' (')[0]),
+        datasets: [
+          { label: 'Loaded', data: dms.map(d => d.loaded), backgroundColor: '#10b981' },
+          { label: 'Rejected', data: dms.map(d => d.rejected), backgroundColor: '#ef4444' }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }
+    });
+  }
+
+  // --- 2. PROJECT MASTER ---
+  function renderProjects(container) {
+    container.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-sap-dark">Project Master &amp; Program Portfolio</h2>
+          <p class="text-xs text-slate-500">Manage multiple SAP S/4HANA, ECC, Bluefield, Greenfield, Rollout, and AMS programs</p>
+        </div>
+        <button id="btn-add-project" class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-sap-blue text-white hover:bg-blue-700">+ Add New Project</button>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        ${APP_STATE.projects.map(p => `
+          <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-bold text-sap-blue">${esc(p.id)} &bull; ${esc(p.type)} &bull; ${esc(p.landscape)}</div>
+                <h3 class="text-sm font-bold text-sap-dark mt-0.5">${esc(p.name)}</h3>
+                <div class="text-xs text-slate-500">${esc(p.customer)} &bull; ${esc(p.country)}</div>
+              </div>
+              <div class="flex items-center gap-1.5">${ragBadge(p.rag)} ${statusBadge(p.status)}</div>
+            </div>
+            <p class="text-xs text-slate-600">${esc(p.description)}</p>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+              <div><span class="text-slate-400 block text-[10px]">Project Manager</span><span class="font-semibold">${esc(p.pm)}</span></div>
+              <div><span class="text-slate-400 block text-[10px]">Program Manager</span><span class="font-semibold">${esc(p.programManager)}</span></div>
+              <div><span class="text-slate-400 block text-[10px]">Business Sponsor</span><span class="font-semibold">${esc(p.sponsor)}</span></div>
+              <div><span class="text-slate-400 block text-[10px]">Target Release</span><span class="font-semibold">${esc(p.targetRelease)}</span></div>
+              <div><span class="text-slate-400 block text-[10px]">Planned Go-Live</span><span class="font-semibold">${esc(p.plannedGoLive)}</span></div>
+              <div><span class="text-slate-400 block text-[10px]">Budget</span><span class="font-semibold">${fmtCurrency(p.budget, p.currency)}</span></div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button data-select-prj="${esc(p.id)}" class="px-2.5 py-1 text-xs font-semibold rounded bg-blue-50 text-sap-blue hover:bg-blue-100">Open Dashboard</button>
+              <button data-edit-prj="${esc(p.id)}" class="px-2.5 py-1 text-xs font-semibold rounded border border-slate-300 text-slate-700 hover:bg-slate-100">Edit</button>
+              <button data-del-prj="${esc(p.id)}" class="px-2.5 py-1 text-xs font-semibold rounded border border-rose-200 text-rose-600 hover:bg-rose-50">Delete</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    document.getElementById('btn-add-project').addEventListener('click', () => openProjectModal(null));
+    container.querySelectorAll('[data-select-prj]').forEach(b => b.addEventListener('click', () => {
+      APP_STATE.selectedProjectId = b.getAttribute('data-select-prj');
+      APP_STATE.activeView = 'dashboard';
+      saveState(); renderAll();
+    }));
+    container.querySelectorAll('[data-edit-prj]').forEach(b => b.addEventListener('click', () => {
+      const prj = APP_STATE.projects.find(x => x.id === b.getAttribute('data-edit-prj'));
+      openProjectModal(prj);
+    }));
+    container.querySelectorAll('[data-del-prj]').forEach(b => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-del-prj');
+      if (APP_STATE.projects.length <= 1) { showToast('At least one project must remain.', 'warn'); return; }
+      confirmAction('Delete Project', `Delete project ${id}?`, () => {
+        APP_STATE.projects = APP_STATE.projects.filter(x => x.id !== id);
+        if (APP_STATE.selectedProjectId === id) APP_STATE.selectedProjectId = 'ALL';
+        saveState(); renderAll(); showToast('Project deleted');
+      });
+    }));
+  }
+
+  function openProjectModal(prj) {
+    const isEdit = !!prj;
+    const data = prj || {
+      id: 'PRJ-' + String(APP_STATE.projects.length + 1).padStart(3, '0'),
+      name: '', customer: '', pm: '', programManager: '', sponsor: '',
+      type: 'Bluefield', landscape: 'S/4HANA', targetRelease: 'SAP S/4HANA 2023',
+      country: '', startDate: TODAY_STR, plannedGoLive: '', actualGoLive: '',
+      duration: '', budget: 1000000, currency: 'USD', status: 'In Progress', rag: 'Green', description: ''
+    };
+    openCrudModal(isEdit ? 'Edit Project Master' : 'Add New Project', [
+      { key: 'id', label: 'Project ID', val: data.id, required: true, readonly: isEdit },
+      { key: 'name', label: 'Project Name', val: data.name, required: true },
+      { key: 'customer', label: 'Customer / Organization', val: data.customer, required: true },
+      { key: 'pm', label: 'Project Manager', val: data.pm },
+      { key: 'programManager', label: 'Program Manager', val: data.programManager },
+      { key: 'sponsor', label: 'Business Sponsor', val: data.sponsor },
+      { key: 'type', label: 'Project Type', type: 'select', options: ['Greenfield', 'Brownfield', 'Bluefield', 'Rollout', 'AMS'], val: data.type },
+      { key: 'landscape', label: 'SAP Landscape', type: 'select', options: ['ECC', 'S/4HANA', 'RISE with SAP'], val: data.landscape },
+      { key: 'targetRelease', label: 'Target SAP Release', val: data.targetRelease },
+      { key: 'country', label: 'Implementation Country', val: data.country },
+      { key: 'startDate', label: 'Project Start Date', type: 'date', val: data.startDate },
+      { key: 'plannedGoLive', label: 'Planned Go-Live Date', type: 'date', val: data.plannedGoLive },
+      { key: 'actualGoLive', label: 'Actual Go-Live Date', type: 'date', val: data.actualGoLive },
+      { key: 'budget', label: 'Project Budget', type: 'number', val: data.budget },
+      { key: 'currency', label: 'Currency', type: 'select', options: ['USD', 'EUR', 'IDR', 'INR', 'SGD'], val: data.currency },
+      { key: 'status', label: 'Overall Status', type: 'select', options: TASK_STATUSES, val: data.status },
+      { key: 'rag', label: 'Overall RAG', type: 'select', options: RAG_STATUSES, val: data.rag },
+      { key: 'description', label: 'Project Description', type: 'textarea', val: data.description }
+    ], (formVals) => {
+      formVals.budget = Number(formVals.budget) || 0;
+      if (isEdit) {
+        const idx = APP_STATE.projects.findIndex(x => x.id === data.id);
+        APP_STATE.projects[idx] = { ...data, ...formVals };
+      } else {
+        APP_STATE.projects.push(formVals);
+      }
+      saveState(); renderAll(); showToast('Project saved');
+    });
+  }
+
+  // --- 3. PROJECT PLAN & GANTT (SAP Activate) ---
+  let planFilters = { phase: 'ALL', status: 'ALL', rag: 'ALL', owner: 'ALL', overdueOnly: false, search: '' };
+  function renderProjectPlan(container) {
+    let items = filterByProject(APP_STATE.tasks);
+    const owners = [...new Set(items.map(t => t.owner).filter(Boolean))];
+    items = items.filter(t => {
+      if (planFilters.phase !== 'ALL' && t.phase !== planFilters.phase) return false;
+      if (planFilters.status !== 'ALL' && t.status !== planFilters.status) return false;
+      if (planFilters.rag !== 'ALL' && t.rag !== planFilters.rag) return false;
+      if (planFilters.owner !== 'ALL' && t.owner !== planFilters.owner) return false;
+      if (planFilters.overdueOnly && !isOverdue(t.plannedEnd, t.status)) return false;
+      if (planFilters.search) {
+        const q = planFilters.search.toLowerCase();
+        if (!`${t.id} ${t.activity} ${t.subactivity} ${t.owner} ${t.comments}`.toLowerCase().includes(q)) return false;
+      }
+      return true;
+    });
+
+    // Compute Gantt date bounds
+    const dates = items.flatMap(t => [t.plannedStart, t.plannedEnd, t.actualStart, t.actualEnd]).filter(Boolean).sort();
+    const minDate = dates.length ? new Date(dates[0]) : new Date('2026-03-01');
+    const maxDate = dates.length ? new Date(dates[dates.length - 1]) : new Date('2027-02-15');
+    const totalSpan = Math.max(1, (maxDate - minDate) / (1000 * 60 * 60 * 24));
+
+    container.innerHTML = `
+      <div class="bg-white rounded-xl border border-sap-border p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="pf-phase" class="text-xs border rounded px-2 py-1.5"><option value="ALL">All Phases</option>${SAP_PHASES.map(p => `<option value="${p}" ${planFilters.phase===p?'selected':''}>${p}</option>`).join('')}</select>
+          <select id="pf-status" class="text-xs border rounded px-2 py-1.5"><option value="ALL">All Statuses</option>${TASK_STATUSES.map(s => `<option value="${s}" ${planFilters.status===s?'selected':''}>${s}</option>`).join('')}</select>
+          <select id="pf-rag" class="text-xs border rounded px-2 py-1.5"><option value="ALL">All RAG</option>${RAG_STATUSES.map(r => `<option value="${r}" ${planFilters.rag===r?'selected':''}>${r}</option>`).join('')}</select>
+          <select id="pf-owner" class="text-xs border rounded px-2 py-1.5"><option value="ALL">All Owners</option>${owners.map(o => `<option value="${esc(o)}" ${planFilters.owner===o?'selected':''}>${esc(o)}</option>`).join('')}</select>
+          <label class="text-xs flex items-center gap-1 px-2 py-1 bg-slate-50 border rounded cursor-pointer"><input id="pf-overdue" type="checkbox" ${planFilters.overdueOnly?'checked':''}/> Overdue Only</label>
+          <input id="pf-search" type="text" placeholder="Filter tasks..." value="${esc(planFilters.search)}" class="text-xs border rounded px-2.5 py-1.5 w-40" />
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="pf-reset" class="px-2.5 py-1.5 text-xs border rounded hover:bg-slate-100">Reset</button>
+          <button id="btn-add-task" class="px-3 py-1.5 text-xs font-semibold rounded bg-sap-blue text-white hover:bg-blue-700">+ Add Activity</button>
+        </div>
+      </div>
+
+      <!-- Integrated Gantt & Critical Path -->
+      <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-sap-dark">Integrated SAP Activate Gantt &amp; Critical Path</h3>
+            <p class="text-[11px] text-slate-500">Baseline planned bar (slate) vs actual/progress bar (blue/red if critical or overdue)</p>
+          </div>
+          <div class="flex items-center gap-3 text-[11px]">
+            <span class="flex items-center gap-1"><span class="w-3 h-2 bg-slate-300 inline-block rounded"></span> Planned</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-2 bg-sap-blue inline-block rounded"></span> On Track</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-2 bg-rose-500 inline-block rounded"></span> Critical / Overdue</span>
+          </div>
+        </div>
+        <div class="overflow-x-auto space-y-2 max-h-72 overflow-y-auto scrollbar-thin pr-2">
+          ${items.map(t => {
+            const ps = t.plannedStart ? new Date(t.plannedStart) : minDate;
+            const pe = t.plannedEnd ? new Date(t.plannedEnd) : ps;
+            const leftPct = Math.max(0, Math.min(98, ((ps - minDate) / (1000*60*60*24)) / totalSpan * 100));
+            const widthPct = Math.max(2, Math.min(100 - leftPct, ((pe - ps) / (1000*60*60*24)) / totalSpan * 100));
+            const over = isOverdue(t.plannedEnd, t.status);
+            const barColor = (over || t.status === 'Blocked') ? 'bg-rose-500' : (t.isCritical ? 'bg-amber-500' : 'bg-sap-blue');
+            return `
+              <div class="flex items-center gap-3 text-xs">
+                <div class="w-56 flex-shrink-0 truncate">
+                  <span class="font-semibold text-sap-dark">${esc(t.id)}</span> ${t.isCritical ? '<span class="text-[10px] px-1 rounded bg-rose-100 text-rose-700 font-bold">CP</span>' : ''} ${esc(t.activity)}
+                </div>
+                <div class="flex-1 bg-slate-100 h-5 rounded relative overflow-hidden">
+                  <div class="absolute top-0.5 bottom-0.5 bg-slate-300/70 rounded" style="left:${leftPct}%;width:${widthPct}%"></div>
+                  <div class="gantt-bar absolute top-1 bottom-1 ${barColor} rounded" style="left:${leftPct}%;width:${(widthPct * (Number(t.completion)||0) / 100)}%" title="${esc(t.activity)}: ${t.completion}%"></div>
+                </div>
+                <div class="w-12 text-right font-semibold text-slate-600">${t.completion}%</div>
+              </div>
+            `;
+          }).join('') || '<div class="text-xs text-slate-400 py-4 text-center">No tasks match the selected filters.</div>'}
+        </div>
+      </div>
+
+      <!-- Editable Task Table -->
+      <div class="bg-white rounded-xl border border-sap-border shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+              <tr>
+                <th class="p-2.5">ID</th><th class="p-2.5">Phase</th><th class="p-2.5">Activity &amp; Subactivity</th>
+                <th class="p-2.5">Owner</th><th class="p-2.5">Planned Dates</th><th class="p-2.5">Dep.</th>
+                <th class="p-2.5">% Done</th><th class="p-2.5">Status</th><th class="p-2.5">RAG</th><th class="p-2.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${items.map(t => {
+                const over = isOverdue(t.plannedEnd, t.status);
+                const app = isApproaching(t.plannedEnd, t.status);
+                return `
+                  <tr class="hover:bg-slate-50 ${over ? 'bg-rose-50/40' : ''}">
+                    <td class="p-2.5 font-semibold whitespace-nowrap">${esc(t.id)} ${t.isCritical ? '<span class="ml-1 text-[10px] text-rose-600 font-bold">CP</span>' : ''}</td>
+                    <td class="p-2.5 whitespace-nowrap">${esc(t.phase)}</td>
+                    <td class="p-2.5 max-w-xs">
+                      <div class="font-semibold text-sap-dark">${esc(t.activity)}</div>
+                      <div class="text-[11px] text-slate-500 truncate">${esc(t.subactivity)}</div>
+                      ${over ? '<span class="text-[10px] font-bold text-rose-600">OVERDUE</span>' : app ? '<span class="text-[10px] font-bold text-amber-600">DUE SOON</span>' : ''}
+                    </td>
+                    <td class="p-2.5 whitespace-nowrap">${esc(t.owner)}</td>
+                    <td class="p-2.5 whitespace-nowrap text-[11px]">${esc(t.plannedStart)} &rarr; ${esc(t.plannedEnd)}</td>
+                    <td class="p-2.5 whitespace-nowrap">${esc(t.dependency)}</td>
+                    <td class="p-2.5 whitespace-nowrap font-semibold">${t.completion}%</td>
+                    <td class="p-2.5 whitespace-nowrap">${statusBadge(t.status)}</td>
+                    <td class="p-2.5 whitespace-nowrap">${ragBadge(t.rag)}</td>
+                    <td class="p-2.5 whitespace-nowrap text-right space-x-1">
+                      <button data-edit-task="${esc(t.id)}" class="text-sap-blue hover:underline font-semibold">Edit</button>
+                      <button data-del-task="${esc(t.id)}" class="text-rose-600 hover:underline font-semibold">Del</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    ['pf-phase','pf-status','pf-rag','pf-owner'].forEach(id => {
+      document.getElementById(id).addEventListener('change', e => {
+        planFilters[id.replace('pf-','')] = e.target.value;
+        renderProjectPlan(container);
+      });
+    });
+    document.getElementById('pf-overdue').addEventListener('change', e => { planFilters.overdueOnly = e.target.checked; renderProjectPlan(container); });
+    document.getElementById('pf-search').addEventListener('input', e => { planFilters.search = e.target.value; renderProjectPlan(container); });
+    document.getElementById('pf-reset').addEventListener('click', () => { planFilters = { phase:'ALL', status:'ALL', rag:'ALL', owner:'ALL', overdueOnly:false, search:'' }; renderProjectPlan(container); });
+    document.getElementById('btn-add-task').addEventListener('click', () => openTaskModal(null));
+    container.querySelectorAll('[data-edit-task]').forEach(b => b.addEventListener('click', () => openTaskModal(APP_STATE.tasks.find(x => x.id === b.getAttribute('data-edit-task')))));
+    container.querySelectorAll('[data-del-task]').forEach(b => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-del-task');
+      confirmAction('Delete Activity', `Delete activity ${id}?`, () => {
+        APP_STATE.tasks = APP_STATE.tasks.filter(x => x.id !== id);
+        saveState(); renderAll(); showToast('Activity deleted');
+      });
+    }));
+  }
+
+  function openTaskModal(task) {
+    const isEdit = !!task;
+    const defPrj = APP_STATE.selectedProjectId === 'ALL' ? APP_STATE.projects[0].id : APP_STATE.selectedProjectId;
+    const data = task || {
+      id: 'ACT-' + String(APP_STATE.tasks.length + 1).padStart(3, '0'),
+      projectId: defPrj, phase: 'Realize', activity: '', subactivity: '', description: '',
+      owner: '', supportingTeam: '', plannedStart: TODAY_STR, plannedEnd: TODAY_STR,
+      actualStart: '', actualEnd: '', duration: 10, dependency: '-', priority: 'High',
+      completion: 0, status: 'Not Started', rag: 'Green', comments: '', evidence: '', isCritical: false
+    };
+    openCrudModal(isEdit ? 'Edit Lifecycle Activity' : 'Add Lifecycle Activity', [
+      { key: 'id', label: 'Activity ID', val: data.id, required: true, readonly: isEdit },
+      { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: data.projectId },
+      { key: 'phase', label: 'SAP Activate Phase', type: 'select', options: SAP_PHASES, val: data.phase },
+      { key: 'activity', label: 'Activity Name', val: data.activity, required: true },
+      { key: 'subactivity', label: 'Subactivity', val: data.subactivity },
+      { key: 'owner', label: 'Responsible Owner', val: data.owner, required: true },
+      { key: 'supportingTeam', label: 'Supporting Team', val: data.supportingTeam },
+      { key: 'plannedStart', label: 'Planned Start', type: 'date', val: data.plannedStart },
+      { key: 'plannedEnd', label: 'Planned End', type: 'date', val: data.plannedEnd },
+      { key: 'actualStart', label: 'Actual Start', type: 'date', val: data.actualStart },
+      { key: 'actualEnd', label: 'Actual End', type: 'date', val: data.actualEnd },
+      { key: 'dependency', label: 'Dependency ID', val: data.dependency },
+      { key: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, val: data.priority },
+      { key: 'completion', label: 'Completion % (0-100)', type: 'number', val: data.completion },
+      { key: 'status', label: 'Status', type: 'select', options: TASK_STATUSES, val: data.status },
+      { key: 'rag', label: 'RAG Status', type: 'select', options: RAG_STATUSES, val: data.rag },
+      { key: 'isCritical', label: 'Critical Path Activity', type: 'checkbox', val: data.isCritical },
+      { key: 'evidence', label: 'Evidence / Doc Ref', val: data.evidence },
+      { key: 'comments', label: 'Comments', type: 'textarea', val: data.comments }
+    ], (vals) => {
+      vals.completion = Math.max(0, Math.min(100, Number(vals.completion) || 0));
+      if (isEdit) {
+        const idx = APP_STATE.tasks.findIndex(x => x.id === data.id);
+        APP_STATE.tasks[idx] = { ...data, ...vals };
+      } else {
+        APP_STATE.tasks.push(vals);
+      }
+      saveState(); renderAll(); showToast('Activity saved');
+    });
+  }
+
+  // --- 4. SAP MODULE TRACKERS ---
+  let selectedModuleFilter = 'ALL';
+  function renderModuleTrackers(container) {
+    const allItems = filterByProject(APP_STATE.moduleActivities);
+    const items = selectedModuleFilter === 'ALL' ? allItems : allItems.filter(m => m.module === selectedModuleFilter);
+
+    container.innerHTML = `
+      <div class="bg-white rounded-xl border border-sap-border p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="mod-filter-sel" class="text-xs border rounded px-2.5 py-1.5 max-w-xs">
+            <option value="ALL">All 20+ SAP Functional Modules</option>
+            ${APP_STATE.customModules.map(m => `<option value="${esc(m)}" ${selectedModuleFilter===m?'selected':''}>${esc(m)}</option>`).join('')}
+          </select>
+          <button id="btn-add-custom-mod" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded hover:bg-slate-100">+ Custom Module</button>
+          <button id="btn-seed-mod-template" class="px-2.5 py-1.5 text-xs border border-blue-200 bg-blue-50 text-sap-blue rounded hover:bg-blue-100">Generate 16-Step Template for Module</button>
+        </div>
+        <button id="btn-add-mod-act" class="px-3 py-1.5 text-xs font-semibold rounded bg-sap-blue text-white hover:bg-blue-700">+ Add Module Activity</button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5">
+        ${APP_STATE.customModules.map(m => {
+          const mItems = allItems.filter(x => x.module === m);
+          const avg = mItems.length ? Math.round(mItems.reduce((s, x) => s + Number(x.completion||0), 0) / mItems.length) : 0;
+          const short = m.replace('SAP ', '').split(' – ')[0];
+          return `
+            <button data-pick-mod="${esc(m)}" class="text-left p-2.5 rounded-lg border transition ${selectedModuleFilter===m ? 'border-sap-blue bg-blue-50' : 'border-sap-border bg-white hover:border-slate-400'}">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-xs text-sap-dark">${esc(short)}</span>
+                <span class="text-[11px] font-semibold text-sap-blue">${avg}%</span>
+              </div>
+              <div class="text-[10px] text-slate-500 truncate mt-0.5">${mItems.length} activities</div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="bg-white rounded-xl border border-sap-border shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-50 border-b text-[11px] uppercase text-slate-500">
+              <tr><th class="p-2.5">ID</th><th class="p-2.5">SAP Module</th><th class="p-2.5">Lifecycle Activity</th><th class="p-2.5">Owner</th><th class="p-2.5">Planned End</th><th class="p-2.5">%</th><th class="p-2.5">Status</th><th class="p-2.5">RAG</th><th class="p-2.5">Remarks</th><th class="p-2.5 text-right">Actions</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${items.map(m => `
+                <tr class="hover:bg-slate-50">
+                  <td class="p-2.5 font-semibold">${esc(m.id)}</td>
+                  <td class="p-2.5 font-medium text-sap-dark">${esc(m.module)}</td>
+                  <td class="p-2.5">${esc(m.activity)}</td>
+                  <td class="p-2.5">${esc(m.owner)}</td>
+                  <td class="p-2.5 whitespace-nowrap">${esc(m.plannedEnd)}</td>
+                  <td class="p-2.5 font-semibold">${m.completion}%</td>
+                  <td class="p-2.5">${statusBadge(m.status)}</td>
+                  <td class="p-2.5">${ragBadge(m.rag)}</td>
+                  <td class="p-2.5 text-slate-500 max-w-xs truncate">${esc(m.remarks)}</td>
+                  <td class="p-2.5 text-right space-x-1 whitespace-nowrap">
+                    <button data-edit-mod="${esc(m.id)}" class="text-sap-blue hover:underline font-semibold">Edit</button>
+                    <button data-del-mod="${esc(m.id)}" class="text-rose-600 hover:underline font-semibold">Del</button>
+                  </td>
+                </tr>
+              `).join('') || '<tr><td colspan="10" class="p-4 text-center text-slate-400">No activities logged for this module yet. Click "Generate 16-Step Template" or "+ Add Module Activity".</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('mod-filter-sel').addEventListener('change', e => { selectedModuleFilter = e.target.value; renderModuleTrackers(container); });
+    container.querySelectorAll('[data-pick-mod]').forEach(b => b.addEventListener('click', () => {
+      const m = b.getAttribute('data-pick-mod');
+      selectedModuleFilter = selectedModuleFilter === m ? 'ALL' : m;
+      renderModuleTrackers(container);
+    }));
+    document.getElementById('btn-add-custom-mod').addEventListener('click', () => {
+      openCrudModal('Add Custom SAP Module', [{ key: 'modName', label: 'Module Name (e.g. SAP Treasury)', val: '', required: true }], (v) => {
+        if (!APP_STATE.customModules.includes(v.modName)) APP_STATE.customModules.push(v.modName);
+        saveState(); renderModuleTrackers(container); showToast('Module added');
+      });
+    });
+    document.getElementById('btn-seed-mod-template').addEventListener('click', () => {
+      const targetMod = selectedModuleFilter === 'ALL' ? APP_STATE.customModules[0] : selectedModuleFilter;
+      const defPrj = APP_STATE.selectedProjectId === 'ALL' ? APP_STATE.projects[0].id : APP_STATE.selectedProjectId;
+      MODULE_TEMPLATE_ACTIVITIES.forEach(act => {
+        APP_STATE.moduleActivities.push({
+          id: 'MOD-' + String(APP_STATE.moduleActivities.length + 1).padStart(3, '0'),
+          projectId: defPrj, module: targetMod, activity: act, owner: 'TBD',
+          status: 'Not Started', completion: 0, plannedEnd: '2026-12-15', rag: 'Green', remarks: 'Standard 16-step template'
+        });
+      });
+      saveState(); renderModuleTrackers(container); showToast(`Added 16 activities for ${targetMod}`);
+    });
+    document.getElementById('btn-add-mod-act').addEventListener('click', () => openModActivityModal(null));
+    container.querySelectorAll('[data-edit-mod]').forEach(b => b.addEventListener('click', () => openModActivityModal(APP_STATE.moduleActivities.find(x => x.id === b.getAttribute('data-edit-mod')))));
+    container.querySelectorAll('[data-del-mod]').forEach(b => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-del-mod');
+      confirmAction('Delete Module Activity', `Delete ${id}?`, () => {
+        APP_STATE.moduleActivities = APP_STATE.moduleActivities.filter(x => x.id !== id);
+        saveState(); renderModuleTrackers(container); showToast('Deleted');
+      });
+    }));
+  }
+
+  function openModActivityModal(item) {
+    const isEdit = !!item;
+    const defPrj = APP_STATE.selectedProjectId === 'ALL' ? APP_STATE.projects[0].id : APP_STATE.selectedProjectId;
+    const data = item || {
+      id: 'MOD-' + String(APP_STATE.moduleActivities.length + 1).padStart(3, '0'),
+      projectId: defPrj,
+      module: selectedModuleFilter !== 'ALL' ? selectedModuleFilter : APP_STATE.customModules[0],
+      activity: MODULE_TEMPLATE_ACTIVITIES[0], owner: '', status: 'Not Started', completion: 0, plannedEnd: TODAY_STR, rag: 'Green', remarks: ''
+    };
+    openCrudModal(isEdit ? 'Edit Module Activity' : 'Add Module Activity', [
+      { key: 'id', label: 'ID', val: data.id, readonly: isEdit },
+      { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: data.projectId },
+      { key: 'module', label: 'SAP Module', type: 'select', options: APP_STATE.customModules, val: data.module },
+      { key: 'activity', label: 'Activity', type: 'select', options: MODULE_TEMPLATE_ACTIVITIES, val: data.activity },
+      { key: 'owner', label: 'Owner', val: data.owner, required: true },
+      { key: 'plannedEnd', label: 'Planned End', type: 'date', val: data.plannedEnd },
+      { key: 'completion', label: 'Completion %', type: 'number', val: data.completion },
+      { key: 'status', label: 'Status', type: 'select', options: TASK_STATUSES, val: data.status },
+      { key: 'rag', label: 'RAG', type: 'select', options: RAG_STATUSES, val: data.rag },
+      { key: 'remarks', label: 'Remarks', type: 'textarea', val: data.remarks }
+    ], (vals) => {
+      vals.completion = Math.max(0, Math.min(100, Number(vals.completion) || 0));
+      if (isEdit) {
+        const idx = APP_STATE.moduleActivities.findIndex(x => x.id === data.id);
+        APP_STATE.moduleActivities[idx] = { ...data, ...vals };
+      } else APP_STATE.moduleActivities.push(vals);
+      saveState(); renderAll(); showToast('Module activity saved');
+    });
+  }
+
+  // --- 5. TECHNICAL WORKSTREAMS ---
+  function renderTechnicalWorkstreams(container) {
+    renderSimpleCrudSection(container, {
+      title: 'Technical Workstreams (12 Core SAP Tracks)',
+      addLabel: '+ Add Technical Task',
+      items: filterByProject(APP_STATE.techActivities),
+      columns: [
+        { key: 'id', label: 'ID' },
+        { key: 'workstream', label: 'Workstream' },
+        { key: 'activity', label: 'Technical Activity' },
+        { key: 'owner', label: 'Owner' },
+        { key: 'dependency', label: 'Dep.' },
+        { key: 'testingStatus', label: 'Testing', badge: 'status' },
+        { key: 'approval', label: 'Approval', badge: 'status' },
+        { key: 'completion', label: '%', suffix: '%' },
+        { key: 'status', label: 'Status', badge: 'status' },
+        { key: 'rag', label: 'RAG', badge: 'rag' }
+      ],
+      fields: (d) => [
+        { key: 'id', label: 'ID', val: d.id, readonly: !!d._isEdit },
+        { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: d.projectId },
+        { key: 'workstream', label: 'Workstream', type: 'select', options: TECHNICAL_WORKSTREAMS, val: d.workstream },
+        { key: 'activity', label: 'Activity', val: d.activity, required: true },
+        { key: 'owner', label: 'Owner', val: d.owner },
+        { key: 'dependency', label: 'Dependency', val: d.dependency },
+        { key: 'testingStatus', label: 'Testing Status', type: 'select', options: ['Not Started', 'In Progress', 'Passed', 'Blocked'], val: d.testingStatus },
+        { key: 'approval', label: 'Approval', type: 'select', options: ['Pending', 'Approved'], val: d.approval },
+        { key: 'completion', label: 'Completion %', type: 'number', val: d.completion },
+        { key: 'status', label: 'Status', type: 'select', options: TASK_STATUSES, val: d.status },
+        { key: 'rag', label: 'RAG', type: 'select', options: RAG_STATUSES, val: d.rag }
+      ],
+      storeKey: 'techActivities',
+      prefix: 'TECH'
+    });
+  }
+
+  // --- 6. BUSINESS PROCESS & FIT-GAP ---
+  function renderFitGap(container) {
+    renderSimpleCrudSection(container, {
+      title: 'Business Process & Fit-Gap Register',
+      addLabel: '+ Add Fit-Gap Item',
+      items: filterByProject(APP_STATE.fitGaps),
+      columns: [
+        { key: 'id', label: 'ID' },
+        { key: 'module', label: 'Module' },
+        { key: 'process', label: 'Business Process' },
+        { key: 'classification', label: 'Fit / Gap' },
+        { key: 'resolution', label: 'Resolution Approach' },
+        { key: 'owner', label: 'Owner' },
+        { key: 'status', label: 'Status', badge: 'status' },
+        { key: 'rag', label: 'RAG', badge: 'rag' }
+      ],
+      fields: (d) => [
+        { key: 'id', label: 'ID', val: d.id, readonly: !!d._isEdit },
+        { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: d.projectId },
+        { key: 'module', label: 'SAP Module', type: 'select', options: APP_STATE.customModules, val: d.module },
+        { key: 'process', label: 'Business Process', val: d.process, required: true },
+        { key: 'classification', label: 'Classification', type: 'select', options: ['Fit', 'Gap', 'Workaround'], val: d.classification },
+        { key: 'resolution', label: 'Resolution', val: d.resolution },
+        { key: 'owner', label: 'Owner', val: d.owner },
+        { key: 'status', label: 'Status', type: 'select', options: ['In Review', 'Approved', 'Pending'], val: d.status },
+        { key: 'rag', label: 'RAG', type: 'select', options: RAG_STATUSES, val: d.rag }
+      ],
+      storeKey: 'fitGaps',
+      prefix: 'FG'
+    });
+  }
+
+  // --- 7. DATA MIGRATION ---
+  let dmScopeFilter = 'ALL';
+  function renderDataMigration(container) {
+    const allItems = filterByProject(APP_STATE.dataMigrations);
+    const items = allItems.filter(d => {
+      if (dmScopeFilter === 'ALL') return true;
+      if (dmScopeFilter === 'MAP_REQ') return !!d.mappingRequired;
+      return (d.scopeCategory || 'Tool Scope') === dmScopeFilter;
+    });
+    const totalExt = items.reduce((s, d) => s + Number(d.extracted||0), 0);
+    const totalLoad = items.reduce((s, d) => s + Number(d.loaded||0), 0);
+    const totalRej = items.reduce((s, d) => s + Number(d.rejected||0), 0);
+    const errPct = totalExt ? ((totalRej / totalExt) * 100).toFixed(2) : '0.00';
+    const mapReqCount = allItems.filter(d => d.mappingRequired).length;
+    const toolScopeCount = allItems.filter(d => d.scopeCategory === 'Tool Scope').length;
+
+    container.innerHTML = `
+      <!-- Hybrid Migration Governance, Master Data Mapping & Audit Banner -->
+      <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-sap-navy">April 2027 Live Companies — Hybrid Migration Scope, Mapping &amp; Audit Rules (+/- 10% Volume Variation)</h3>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">${mapReqCount} Master Data Objects Require Tool Mapping</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[11px]">
+          <div class="bg-white rounded-lg p-2.5 border border-blue-100">
+            <div class="font-bold text-amber-700">1. Master Data Mapping Required</div>
+            <div class="text-slate-600 mt-0.5">Master data is managed outside the tool (MAP / Out of Scope). Highlighted objects (BNKA, KLAS, CHAR, SETS, BOM, IO, GL, House Bank, MC, Site/DC, Article, BP) must be mapped in the tool.</div>
+          </div>
+          <div class="bg-white rounded-lg p-2.5 border border-blue-100">
+            <div class="font-bold text-sap-blue">2. Hybrid Mapping Validation</div>
+            <div class="text-slate-600 mt-0.5">Mapping rules are in place and must be validated <strong>post Master Data requirements</strong> are addressed before Tool Scope loads execute.</div>
+          </div>
+          <div class="bg-white rounded-lg p-2.5 border border-blue-100">
+            <div class="font-bold text-emerald-700">3. Legal Entity Audit Proof</div>
+            <div class="text-slate-600 mt-0.5">Closing balances must support <strong>Audits with proof of initial document posting</strong> per legal entity with numbers matching ECC to S/4HANA.</div>
+          </div>
+          <div class="bg-white rounded-lg p-2.5 border border-blue-100">
+            <div class="font-bold text-rose-700">4. March 31 / April 1 Cutoff</div>
+            <div class="text-slate-600 mt-0.5">All balances loaded as <strong>Ending balances of March 2027</strong>; new user transactions posted in S/4HANA starting <strong>1st April 2027</strong>.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white p-3.5 rounded-xl border border-sap-border"><div class="text-[11px] text-slate-500 font-semibold">Objects in View (${toolScopeCount} Tool Scope)</div><div class="text-xl font-bold text-sap-dark mt-1">${items.length}</div></div>
+        <div class="bg-white p-3.5 rounded-xl border border-sap-border"><div class="text-[11px] text-slate-500 font-semibold">Target / Extracted Volume</div><div class="text-xl font-bold text-sap-blue mt-1">${totalExt.toLocaleString()}</div></div>
+        <div class="bg-white p-3.5 rounded-xl border border-sap-border"><div class="text-[11px] text-slate-500 font-semibold">Records Loaded</div><div class="text-xl font-bold text-emerald-600 mt-1">${totalLoad.toLocaleString()}</div></div>
+        <div class="bg-white p-3.5 rounded-xl border border-sap-border"><div class="text-[11px] text-slate-500 font-semibold">Rejection / Error %</div><div class="text-xl font-bold text-amber-600 mt-1">${errPct}%</div></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-xs font-bold uppercase text-sap-dark">Data Migration Scope &amp; Volume</h3>
+            <select id="dm-scope-filter" class="text-xs border rounded px-2 py-1">
+              <option value="ALL" ${dmScopeFilter==='ALL'?'selected':''}>All Objects (${allItems.length})</option>
+              <option value="Tool Scope" ${dmScopeFilter==='Tool Scope'?'selected':''}>Tool Scope Only (${toolScopeCount})</option>
+              <option value="MAP_REQ" ${dmScopeFilter==='MAP_REQ'?'selected':''}>Master Data Mapping Required (${mapReqCount})</option>
+              <option value="Out of Scope (Objects)" ${dmScopeFilter==='Out of Scope (Objects)'?'selected':''}>Out of Scope (Objects)</option>
+              <option value="In Scope / Out of Scope (Objects)" ${dmScopeFilter==='In Scope / Out of Scope (Objects)'?'selected':''}>In Scope / Out of Scope (Objects)</option>
+            </select>
+          </div>
+          <button id="btn-add-dm" class="px-3 py-1.5 text-xs font-semibold rounded bg-sap-blue text-white hover:bg-blue-700">+ Add Data Object</button>
+        </div>
+        <div class="relative h-56"><canvas id="dm-sub-chart"></canvas></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-sap-border shadow-sm overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-50 border-b text-[11px] uppercase text-slate-500">
+            <tr><th class="p-2.5">ID</th><th class="p-2.5">Scope Category</th><th class="p-2.5">Data Object</th><th class="p-2.5">Owner / Status</th><th class="p-2.5">Volume (+/-10%)</th><th class="p-2.5">Tool Mapping</th><th class="p-2.5">Load / Recon</th><th class="p-2.5">Approval</th><th class="p-2.5">Remarks &amp; Audit Notes</th><th class="p-2.5 text-right">Actions</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${items.map(d => {
+              const scopeCls = d.scopeCategory === 'Tool Scope' ? 'bg-blue-100 text-blue-800' : (d.scopeCategory && d.scopeCategory.includes('In Scope') ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700');
+              return `
+                <tr class="hover:bg-slate-50 ${d.mappingRequired ? 'bg-amber-50/40' : ''}">
+                  <td class="p-2.5 font-semibold whitespace-nowrap">${esc(d.id)}</td>
+                  <td class="p-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${scopeCls}">${esc(d.scopeCategory || 'Tool Scope')}</span></td>
+                  <td class="p-2.5"><div class="font-semibold text-sap-dark">${esc(d.object)}</div><div class="text-[10px] text-slate-500">${esc(d.module)}</div></td>
+                  <td class="p-2.5 whitespace-nowrap">${esc(d.businessOwner || d.lead)}</td>
+                  <td class="p-2.5 whitespace-nowrap font-semibold">${esc(d.estVolume || Number(d.extracted||0).toLocaleString())}</td>
+                  <td class="p-2.5 whitespace-nowrap">${d.mappingRequired ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold">MAP IN TOOL</span>' : '<span class="text-slate-400 text-[11px]">Tool Load</span>'}</td>
+                  <td class="p-2.5 text-[11px] whitespace-nowrap">${esc(d.load)} / ${esc(d.recon)}</td>
+                  <td class="p-2.5 whitespace-nowrap">${statusBadge(d.approval)}</td>
+                  <td class="p-2.5 text-[11px] text-slate-600 max-w-xs">${esc(d.remarks)}</td>
+                  <td class="p-2.5 text-right space-x-1 whitespace-nowrap">
+                    <button data-edit-dm="${esc(d.id)}" class="text-sap-blue hover:underline font-semibold">Edit</button>
+                    <button data-del-dm="${esc(d.id)}" class="text-rose-600 hover:underline font-semibold">Del</button>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    document.getElementById('dm-scope-filter').addEventListener('change', (e) => { dmScopeFilter = e.target.value; renderDataMigration(container); });
+    document.getElementById('btn-add-dm').addEventListener('click', () => openDmModal(null));
+    container.querySelectorAll('[data-edit-dm]').forEach(b => b.addEventListener('click', () => openDmModal(APP_STATE.dataMigrations.find(x => x.id === b.getAttribute('data-edit-dm')))));
+    container.querySelectorAll('[data-del-dm]').forEach(b => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-del-dm');
+      confirmAction('Delete Data Object', `Delete ${id}?`, () => { APP_STATE.dataMigrations = APP_STATE.dataMigrations.filter(x => x.id !== id); saveState(); renderAll(); });
+    }));
+
+    const chartItems = items.filter(d => Number(d.extracted || 0) > 0 && Number(d.extracted || 0) < 100000000);
+    makeChart('dm-sub-chart', {
+      type: 'bar',
+      data: {
+        labels: chartItems.map(d => d.object.split(' (')[0]),
+        datasets: [
+          { label: 'Target / Extracted', data: chartItems.map(d => d.extracted), backgroundColor: '#94a3b8' },
+          { label: 'Loaded', data: chartItems.map(d => d.loaded), backgroundColor: '#10b981' },
+          { label: 'Rejected', data: chartItems.map(d => d.rejected), backgroundColor: '#ef4444' }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  function openDmModal(item) {
+    const isEdit = !!item;
+    const defPrj = APP_STATE.selectedProjectId === 'ALL' ? APP_STATE.projects[0].id : APP_STATE.selectedProjectId;
+    const d = item || { id: 'DM-' + String(APP_STATE.dataMigrations.length+1).padStart(3,'0'), projectId: defPrj, object: '', module: APP_STATE.customModules[0], scopeCategory: 'Tool Scope', businessOwner: '', lead: 'Groupsoft DM Team', source: 'SAP ECC', target: 'SAP S/4HANA', extract: 'Not Started', cleanse: 'Not Started', map: 'Not Started', validate: 'Not Started', load: 'Not Started', recon: 'Pending', approval: 'Pending', cycle: 'Apr 2027 Go-Live (Mar 31 Cutoff)', estVolume: '0 (+/-10%)', mappingRequired: false, extracted: 0, loaded: 0, rejected: 0, remarks: '' };
+    const stOpts = ['Not Started', 'In Progress', 'Pending Validation', 'Completed', 'Pending'];
+    openCrudModal(isEdit ? 'Edit Data Object' : 'Add Data Object', [
+      { key: 'id', label: 'ID', val: d.id, readonly: isEdit },
+      { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: d.projectId },
+      { key: 'scopeCategory', label: 'Scope Category', type: 'select', options: ['Tool Scope', 'Out of Scope (Objects)', 'In Scope / Out of Scope (Objects)'], val: d.scopeCategory || 'Tool Scope' },
+      { key: 'object', label: 'Data Object', val: d.object, required: true },
+      { key: 'module', label: 'SAP Module', type: 'select', options: [...APP_STATE.customModules, ...TECHNICAL_WORKSTREAMS], val: d.module },
+      { key: 'cycle', label: 'Migration Cycle', type: 'select', options: ['Apr 2027 Go-Live (Mar 31 Cutoff)', 'Mock Load 1', 'Mock Load 2', 'Mock Load 3', 'Final Migration'], val: d.cycle },
+      { key: 'businessOwner', label: 'Owner / Status', val: d.businessOwner },
+      { key: 'lead', label: 'Data Migration Lead', val: d.lead },
+      { key: 'estVolume', label: 'Estimated Volume (+/-10%)', val: d.estVolume || '' },
+      { key: 'mappingRequired', label: 'Master Data Mapping Required in Tool', type: 'checkbox', val: !!d.mappingRequired },
+      { key: 'extract', label: 'Extraction Status', type: 'select', options: stOpts, val: d.extract },
+      { key: 'cleanse', label: 'Cleansing Status', type: 'select', options: stOpts, val: d.cleanse },
+      { key: 'map', label: 'Mapping Status', type: 'select', options: stOpts, val: d.map },
+      { key: 'load', label: 'Load Status', type: 'select', options: stOpts, val: d.load },
+      { key: 'recon', label: 'Reconciliation', type: 'select', options: ['Pending', 'Completed'], val: d.recon },
+      { key: 'approval', label: 'Business Approval', type: 'select', options: ['Pending', 'Approved'], val: d.approval },
+      { key: 'extracted', label: 'Records Extracted', type: 'number', val: d.extracted },
+      { key: 'loaded', label: 'Records Loaded', type: 'number', val: d.loaded },
+      { key: 'rejected', label: 'Records Rejected', type: 'number', val: d.rejected },
+      { key: 'remarks', label: 'Remarks & Audit Notes', type: 'textarea', val: d.remarks }
+    ], (vals) => {
+      vals.extracted = Number(vals.extracted) || 0;
+      vals.loaded = Number(vals.loaded) || 0;
+      vals.rejected = Number(vals.rejected) || 0;
+      if (isEdit) {
+        const idx = APP_STATE.dataMigrations.findIndex(x => x.id === d.id);
+        APP_STATE.dataMigrations[idx] = { ...d, ...vals };
+      } else APP_STATE.dataMigrations.push(vals);
+      saveState(); renderAll(); showToast('Data object saved');
+    });
+  }
+
+  // --- 8. WRICEF TRACKER ---
+  function renderWricef(container) {
+    renderSimpleCrudSection(container, {
+      title: 'WRICEF Tracker (Workflow, Reports, Interfaces, Conversions, Enhancements, Forms)',
+      addLabel: '+ Add WRICEF Object',
+      items: filterByProject(APP_STATE.wricef),
+      columns: [
+        { key: 'id', label: 'WRICEF ID' },
+        { key: 'category', label: 'Category' },
+        { key: 'module', label: 'Module' },
+        { key: 'description', label: 'Description' },
+        { key: 'funcCons', label: 'Func / Tech' },
+        { key: 'fsStatus', label: 'FS', badge: 'status' },
+        { key: 'devStatus', label: 'Dev', badge: 'status' },
+        { key: 'sitStatus', label: 'SIT', badge: 'status' },
+        { key: 'approval', label: 'Approval', badge: 'status' },
+        { key: 'rag', label: 'RAG', badge: 'rag' }
+      ],
+      fields: (d) => [
+        { key: 'id', label: 'WRICEF ID', val: d.id, readonly: !!d._isEdit },
+        { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: d.projectId },
+        { key: 'category', label: 'Category', type: 'select', options: ['Workflow', 'Reports', 'Interfaces', 'Conversions', 'Enhancements', 'Forms'], val: d.category },
+        { key: 'module', label: 'Module', type: 'select', options: APP_STATE.customModules, val: d.module },
+        { key: 'description', label: 'Description', val: d.description, required: true },
+        { key: 'funcCons', label: 'Functional Consultant', val: d.funcCons },
+        { key: 'techCons', label: 'Technical Consultant', val: d.techCons },
+        { key: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, val: d.priority },
+        { key: 'fsStatus', label: 'FS Status', type: 'select', options: ['Not Started', 'In Review', 'Approved'], val: d.fsStatus },
+        { key: 'devStatus', label: 'Dev Status', type: 'select', options: TASK_STATUSES, val: d.devStatus },
+        { key: 'utStatus', label: 'UT Status', type: 'select', options: ['Not Started', 'In Progress', 'Passed'], val: d.utStatus },
+        { key: 'sitStatus', label: 'SIT Status', type: 'select', options: ['Not Started', 'In Progress', 'Passed', 'Blocked'], val: d.sitStatus },
+        { key: 'approval', label: 'Business Approval', type: 'select', options: ['Pending', 'Approved'], val: d.approval },
+        { key: 'plannedCompletion', label: 'Planned Completion', type: 'date', val: d.plannedCompletion },
+        { key: 'rag', label: 'RAG', type: 'select', options: RAG_STATUSES, val: d.rag }
+      ],
+      storeKey: 'wricef',
+      prefix: 'WR'
+    });
+  }
+
+  // --- 9. TESTING MANAGEMENT ---
+  function renderTesting(container) {
+    const tests = filterByProject(APP_STATE.testCases);
+    const passed = tests.filter(t => t.result === 'Pass').length;
+    const failed = tests.filter(t => t.result === 'Fail').length;
+    const blocked = tests.filter(t => t.status === 'Blocked').length;
+    const passPct = tests.length ? Math.round((passed / tests.length) * 100) : 0;
+    const critDef = tests.filter(t => t.result === 'Fail' && t.severity === 'Critical').length;
+
+    container.innerHTML = `
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div class="bg-white p-3 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Total Test Cases</div><div class="text-xl font-bold mt-1">${tests.length}</div></div>
+        <div class="bg-white p-3 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Passed</div><div class="text-xl font-bold text-emerald-600 mt-1">${passed} (${passPct}%)</div></div>
+        <div class="bg-white p-3 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Failed</div><div class="text-xl font-bold text-rose-600 mt-1">${failed}</div></div>
+        <div class="bg-white p-3 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Blocked</div><div class="text-xl font-bold text-amber-600 mt-1">${blocked}</div></div>
+        <div class="bg-white p-3 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Critical Defects</div><div class="text-xl font-bold text-rose-700 mt-1">${critDef}</div></div>
+      </div>
+      <div id="testing-crud-slot"></div>
+    `;
+
+    renderSimpleCrudSection(document.getElementById('testing-crud-slot'), {
+      title: 'Test Execution & Defect Register (Unit, SIT, UAT, Regression, Performance, Security, E2E)',
+      addLabel: '+ Add Test Case',
+      items: tests,
+      columns: [
+        { key: 'id', label: 'TC ID' },
+        { key: 'cycle', label: 'Test Cycle' },
+        { key: 'module', label: 'Module' },
+        { key: 'process', label: 'Business Process' },
+        { key: 'owner', label: 'Owner' },
+        { key: 'status', label: 'Status', badge: 'status' },
+        { key: 'result', label: 'Pass/Fail', badge: 'status' },
+        { key: 'defectId', label: 'Defect ID' },
+        { key: 'severity', label: 'Severity' },
+        { key: 'signOff', label: 'Sign-off', badge: 'status' }
+      ],
+      fields: (d) => [
+        { key: 'id', label: 'Test Case ID', val: d.id, readonly: !!d._isEdit },
+        { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: d.projectId },
+        { key: 'cycle', label: 'Test Cycle', type: 'select', options: ['Unit Testing', 'System Integration Testing (SIT)', 'User Acceptance Testing (UAT)', 'Regression Testing', 'Performance Testing', 'Security Testing', 'End-to-End Business Process Testing'], val: d.cycle },
+        { key: 'module', label: 'SAP Module', type: 'select', options: APP_STATE.customModules, val: d.module },
+        { key: 'process', label: 'Business Process', val: d.process, required: true },
+        { key: 'description', label: 'Test Description', val: d.description },
+        { key: 'owner', label: 'Test Owner', val: d.owner },
+        { key: 'plannedDate', label: 'Planned Date', type: 'date', val: d.plannedDate },
+        { key: 'status', label: 'Test Status', type: 'select', options: TASK_STATUSES, val: d.status },
+        { key: 'result', label: 'Pass / Fail', type: 'select', options: ['Pending', 'Pass', 'Fail'], val: d.result },
+        { key: 'defectId', label: 'Defect ID', val: d.defectId },
+        { key: 'severity', label: 'Severity', type: 'select', options: PRIORITIES, val: d.severity },
+        { key: 'signOff', label: 'Business Sign-off', type: 'select', options: ['Pending', 'Approved'], val: d.signOff }
+      ],
+      storeKey: 'testCases',
+      prefix: 'TC'
+    });
+  }
+
+  // --- 10. RAID MANAGEMENT ---
+  let raidTab = 'risks';
+  function renderRaid(container) {
+    const rCount = filterByProject(APP_STATE.raid.risks).length;
+    const aCount = filterByProject(APP_STATE.raid.assumptions).length;
+    const iCount = filterByProject(APP_STATE.raid.issues).length;
+    const dCount = filterByProject(APP_STATE.raid.dependencies).length;
+
+    container.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-xl border border-sap-border">
+        <div class="flex flex-wrap gap-1.5">
+          <button data-rtab="risks" class="px-3 py-1.5 text-xs font-semibold rounded-md ${raidTab==='risks'?'bg-sap-blue text-white':'bg-slate-100 text-slate-700'}">Risks (${rCount})</button>
+          <button data-rtab="assumptions" class="px-3 py-1.5 text-xs font-semibold rounded-md ${raidTab==='assumptions'?'bg-sap-blue text-white':'bg-slate-100 text-slate-700'}">Assumptions (${aCount})</button>
+          <button data-rtab="issues" class="px-3 py-1.5 text-xs font-semibold rounded-md ${raidTab==='issues'?'bg-sap-blue text-white':'bg-slate-100 text-slate-700'}">Issues (${iCount})</button>
+          <button data-rtab="dependencies" class="px-3 py-1.5 text-xs font-semibold rounded-md ${raidTab==='dependencies'?'bg-sap-blue text-white':'bg-slate-100 text-slate-700'}">Dependencies (${dCount})</button>
+        </div>
+        <button id="btn-add-raid" class="px-3 py-1.5 text-xs font-semibold rounded bg-sap-blue text-white hover:bg-blue-700">+ Add ${raidTab.slice(0,-1)}</button>
+      </div>
+      <div id="raid-table-slot" class="bg-white rounded-xl border border-sap-border shadow-sm overflow-x-auto"></div>
+    `;
+
+    container.querySelectorAll('[data-rtab]').forEach(b => b.addEventListener('click', () => { raidTab = b.getAttribute('data-rtab'); renderRaid(container); }));
+    const slot = document.getElementById('raid-table-slot');
+    const items = filterByProject(APP_STATE.raid[raidTab]);
+
+    if (raidTab === 'risks') {
+      slot.innerHTML = `<table class="w-full text-left text-xs"><thead class="bg-slate-50 border-b text-[11px] uppercase text-slate-500"><tr><th class="p-2.5">ID</th><th class="p-2.5">Risk Description</th><th class="p-2.5">Category</th><th class="p-2.5">P x I = Score</th><th class="p-2.5">Owner</th><th class="p-2.5">Target Date</th><th class="p-2.5">Status</th><th class="p-2.5 text-right">Actions</th></tr></thead><tbody class="divide-y">${items.map(r => {
+        const sc = (Number(r.probability)||1) * (Number(r.impact)||1);
+        const over = isOverdue(r.targetDate, r.status === 'Closed' ? 'Completed' : 'In Progress');
+        return `<tr class="${over?'bg-rose-50/50':''}"><td class="p-2.5 font-semibold">${esc(r.id)}</td><td class="p-2.5">${esc(r.description)} ${over?'<span class="text-[10px] font-bold text-rose-600 ml-1">OVERDUE</span>':''}</td><td class="p-2.5">${esc(r.category)}</td><td class="p-2.5 font-bold ${sc>=15?'text-rose-600':sc>=8?'text-amber-600':'text-emerald-600'}">${r.probability} x ${r.impact} = ${sc}</td><td class="p-2.5">${esc(r.owner)}</td><td class="p-2.5">${esc(r.targetDate)}</td><td class="p-2.5">${statusBadge(r.status)}</td><td class="p-2.5 text-right"><button data-edit-raid="${esc(r.id)}" class="text-sap-blue hover:underline font-semibold mr-2">Edit</button><button data-del-raid="${esc(r.id)}" class="text-rose-600 hover:underline font-semibold">Del</button></td></tr>`;
+      }).join('')}</tbody></table>`;
+    } else if (raidTab === 'issues') {
+      slot.innerHTML = `<table class="w-full text-left text-xs"><thead class="bg-slate-50 border-b text-[11px] uppercase text-slate-500"><tr><th class="p-2.5">ID</th><th class="p-2.5">Issue Description</th><th class="p-2.5">Priority</th><th class="p-2.5">Owner</th><th class="p-2.5">Resolution Plan</th><th class="p-2.5">Target Closure</th><th class="p-2.5">Status</th><th class="p-2.5 text-right">Actions</th></tr></thead><tbody class="divide-y">${items.map(i => `<tr class="${i.priority==='Critical'&&i.status!=='Closed'?'bg-rose-50/50':''}"><td class="p-2.5 font-semibold">${esc(i.id)}</td><td class="p-2.5">${esc(i.description)}</td><td class="p-2.5 font-bold ${i.priority==='Critical'?'text-rose-600':''}">${esc(i.priority)}</td><td class="p-2.5">${esc(i.owner)}</td><td class="p-2.5">${esc(i.resolutionPlan)}</td><td class="p-2.5">${esc(i.targetDate)}</td><td class="p-2.5">${statusBadge(i.status)}</td><td class="p-2.5 text-right"><button data-edit-raid="${esc(i.id)}" class="text-sap-blue hover:underline font-semibold mr-2">Edit</button><button data-del-raid="${esc(i.id)}" class="text-rose-600 hover:underline font-semibold">Del</button></td></tr>`).join('')}</tbody></table>`;
+    } else if (raidTab === 'assumptions') {
+      slot.innerHTML = `<table class="w-full text-left text-xs"><thead class="bg-slate-50 border-b text-[11px] uppercase text-slate-500"><tr><th class="p-2.5">ID</th><th class="p-2.5">Description</th><th class="p-2.5">Owner</th><th class="p-2.5">Validation Date</th><th class="p-2.5">Status</th><th class="p-2.5 text-right">Actions</th></tr></thead><tbody class="divide-y">${items.map(a => `<tr><td class="p-2.5 font-semibold">${esc(a.id)}</td><td class="p-2.5">${esc(a.description)}</td><td class="p-2.5">${esc(a.owner)}</td><td class="p-2.5">${esc(a.validationDate)}</td><td class="p-2.5">${statusBadge(a.status)}</td><td class="p-2.5 text-right"><button data-edit-raid="${esc(a.id)}" class="text-sap-blue hover:underline font-semibold mr-2">Edit</button><button data-del-raid="${esc(a.id)}" class="text-rose-600 hover:underline font-semibold">Del</button></td></tr>`).join('')}</tbody></table>`;
+    } else {
+      slot.innerHTML = `<table class="w-full text-left text-xs"><thead class="bg-slate-50 border-b text-[11px] uppercase text-slate-500"><tr><th class="p-2.5">ID</th><th class="p-2.5">Description</th><th class="p-2.5">Workstream</th><th class="p-2.5">Owner</th><th class="p-2.5">Required By</th><th class="p-2.5">Status</th><th class="p-2.5 text-right">Actions</th></tr></thead><tbody class="divide-y">${items.map(d => `<tr class="${d.status==='Delayed'?'bg-rose-50/50':''}"><td class="p-2.5 font-semibold">${esc(d.id)}</td><td class="p-2.5">${esc(d.description)}</td><td class="p-2.5">${esc(d.workstream)}</td><td class="p-2.5">${esc(d.owner)}</td><td class="p-2.5">${esc(d.requiredBy)}</td><td class="p-2.5">${statusBadge(d.status)}</td><td class="p-2.5 text-right"><button data-edit-raid="${esc(d.id)}" class="text-sap-blue hover:underline font-semibold mr-2">Edit</button><button data-del-raid="${esc(d.id)}" class="text-rose-600 hover:underline font-semibold">Del</button></td></tr>`).join('')}</tbody></table>`;
+    }
+
+    slot.querySelectorAll('[data-del-raid]').forEach(b => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-del-raid');
+      confirmAction('Delete RAID Item', `Delete ${id}?`, () => { APP_STATE.raid[raidTab] = APP_STATE.raid[raidTab].filter(x => x.id !== id); saveState(); renderAll(); });
+    }));
+    slot.querySelectorAll('[data-edit-raid]').forEach(b => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-edit-raid');
+      const existing = APP_STATE.raid[raidTab].find(x => x.id === id);
+      if (!existing) return;
+      const fields = raidTab === 'risks'
+        ? [{ key:'id', label:'ID', val:existing.id, readonly:true }, { key:'description', label:'Risk Description', val:existing.description, required:true }, { key:'category', label:'Category', val:existing.category }, { key:'probability', label:'Probability (1-5)', type:'number', val:existing.probability }, { key:'impact', label:'Impact (1-5)', type:'number', val:existing.impact }, { key:'mitigation', label:'Mitigation Plan', val:existing.mitigation }, { key:'owner', label:'Risk Owner', val:existing.owner }, { key:'targetDate', label:'Target Resolution', type:'date', val:existing.targetDate }, { key:'status', label:'Status', type:'select', options:['Open','Mitigated','Closed'], val:existing.status }]
+        : raidTab === 'issues'
+        ? [{ key:'id', label:'ID', val:existing.id, readonly:true }, { key:'description', label:'Issue Description', val:existing.description, required:true }, { key:'priority', label:'Priority', type:'select', options:PRIORITIES, val:existing.priority }, { key:'owner', label:'Owner', val:existing.owner }, { key:'resolutionPlan', label:'Resolution Plan', val:existing.resolutionPlan }, { key:'targetDate', label:'Target Closure', type:'date', val:existing.targetDate }, { key:'status', label:'Status', type:'select', options:['Open','In Progress','Closed'], val:existing.status }]
+        : raidTab === 'assumptions'
+        ? [{ key:'id', label:'ID', val:existing.id, readonly:true }, { key:'description', label:'Assumption', val:existing.description, required:true }, { key:'owner', label:'Owner', val:existing.owner }, { key:'validationDate', label:'Validation Date', type:'date', val:existing.validationDate }, { key:'status', label:'Status', type:'select', options:['Pending Validation','Validated','Invalidated'], val:existing.status }]
+        : [{ key:'id', label:'ID', val:existing.id, readonly:true }, { key:'description', label:'Dependency', val:existing.description, required:true }, { key:'workstream', label:'Workstream', val:existing.workstream }, { key:'owner', label:'Owner', val:existing.owner }, { key:'requiredBy', label:'Required By', type:'date', val:existing.requiredBy }, { key:'status', label:'Status', type:'select', options:['On Track','Delayed','Resolved'], val:existing.status }];
+      openCrudModal(`Edit ${raidTab.slice(0,-1)}`, fields, (vals) => {
+        if (vals.probability) vals.probability = Number(vals.probability);
+        if (vals.impact) vals.impact = Number(vals.impact);
+        const idx = APP_STATE.raid[raidTab].findIndex(x => x.id === id);
+        APP_STATE.raid[raidTab][idx] = { ...existing, ...vals };
+        saveState(); renderAll(); showToast('RAID item updated');
+      });
+    }));
+
+    document.getElementById('btn-add-raid').addEventListener('click', () => {
+      const defPrj = APP_STATE.selectedProjectId === 'ALL' ? APP_STATE.projects[0].id : APP_STATE.selectedProjectId;
+      const prefix = raidTab === 'risks' ? 'RSK' : raidTab === 'issues' ? 'ISS' : raidTab === 'assumptions' ? 'ASM' : 'DEP';
+      const newId = prefix + '-' + String(APP_STATE.raid[raidTab].length + 1).padStart(3, '0');
+      const fields = raidTab === 'risks'
+        ? [{ key:'id', label:'ID', val:newId }, { key:'projectId', label:'Project', type:'select', options:APP_STATE.projects.map(p=>p.id), val:defPrj }, { key:'description', label:'Risk Description', val:'', required:true }, { key:'category', label:'Category', val:'Technical' }, { key:'probability', label:'Probability (1-5)', type:'number', val:3 }, { key:'impact', label:'Impact (1-5)', type:'number', val:4 }, { key:'mitigation', label:'Mitigation Plan', val:'' }, { key:'owner', label:'Risk Owner', val:'' }, { key:'targetDate', label:'Target Resolution', type:'date', val:TODAY_STR }, { key:'status', label:'Status', type:'select', options:['Open','Mitigated','Closed'], val:'Open' }]
+        : raidTab === 'issues'
+        ? [{ key:'id', label:'ID', val:newId }, { key:'projectId', label:'Project', type:'select', options:APP_STATE.projects.map(p=>p.id), val:defPrj }, { key:'description', label:'Issue Description', val:'', required:true }, { key:'priority', label:'Priority', type:'select', options:PRIORITIES, val:'High' }, { key:'owner', label:'Owner', val:'' }, { key:'resolutionPlan', label:'Resolution Plan', val:'' }, { key:'targetDate', label:'Target Closure', type:'date', val:TODAY_STR }, { key:'status', label:'Status', type:'select', options:['Open','In Progress','Closed'], val:'Open' }]
+        : raidTab === 'assumptions'
+        ? [{ key:'id', label:'ID', val:newId }, { key:'projectId', label:'Project', type:'select', options:APP_STATE.projects.map(p=>p.id), val:defPrj }, { key:'description', label:'Assumption', val:'', required:true }, { key:'owner', label:'Owner', val:'' }, { key:'validationDate', label:'Validation Date', type:'date', val:TODAY_STR }, { key:'status', label:'Status', type:'select', options:['Pending Validation','Validated','Invalidated'], val:'Pending Validation' }]
+        : [{ key:'id', label:'ID', val:newId }, { key:'projectId', label:'Project', type:'select', options:APP_STATE.projects.map(p=>p.id), val:defPrj }, { key:'description', label:'Dependency', val:'', required:true }, { key:'workstream', label:'Workstream', val:'' }, { key:'owner', label:'Owner', val:'' }, { key:'requiredBy', label:'Required By', type:'date', val:TODAY_STR }, { key:'status', label:'Status', type:'select', options:['On Track','Delayed','Resolved'], val:'On Track' }];
+      openCrudModal(`Add ${raidTab.slice(0,-1)}`, fields, (vals) => {
+        if (vals.probability) vals.probability = Number(vals.probability);
+        if (vals.impact) vals.impact = Number(vals.impact);
+        APP_STATE.raid[raidTab].push(vals);
+        saveState(); renderAll(); showToast('RAID item added');
+      });
+    });
+  }
+
+  // --- 11. DELIVERABLES & SIGN-OFFS ---
+  function renderDeliverables(container) {
+    renderSimpleCrudSection(container, {
+      title: 'Project Deliverables & Sign-Off Tracker',
+      addLabel: '+ Add Deliverable',
+      items: filterByProject(APP_STATE.deliverables),
+      columns: [
+        { key: 'id', label: 'ID' }, { key: 'name', label: 'Deliverable Name' }, { key: 'phase', label: 'Phase' },
+        { key: 'module', label: 'Module' }, { key: 'responsible', label: 'Responsible' }, { key: 'approver', label: 'Approver' },
+        { key: 'plannedSub', label: 'Planned Sub.' }, { key: 'status', label: 'Approval Status', badge: 'status' }, { key: 'version', label: 'Ver.' }
+      ],
+      fields: (d) => [
+        { key: 'id', label: 'ID', val: d.id, readonly: !!d._isEdit },
+        { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: d.projectId },
+        { key: 'name', label: 'Deliverable Name', val: d.name, required: true },
+        { key: 'phase', label: 'Phase', type: 'select', options: SAP_PHASES, val: d.phase },
+        { key: 'module', label: 'Module', val: d.module },
+        { key: 'responsible', label: 'Responsible', val: d.responsible },
+        { key: 'reviewer', label: 'Reviewer', val: d.reviewer },
+        { key: 'approver', label: 'Approver', val: d.approver },
+        { key: 'plannedSub', label: 'Planned Submission', type: 'date', val: d.plannedSub },
+        { key: 'actualSub', label: 'Actual Submission', type: 'date', val: d.actualSub },
+        { key: 'status', label: 'Approval Status', type: 'select', options: ['Not Started', 'In Progress', 'Pending Review', 'Approved'], val: d.status },
+        { key: 'version', label: 'Version', val: d.version },
+        { key: 'remarks', label: 'Remarks', type: 'textarea', val: d.remarks }
+      ],
+      storeKey: 'deliverables',
+      prefix: 'DEL'
+    });
+  }
+
+  // --- 12. RESOURCE MANAGEMENT (+ Consultant Performance) ---
+  function renderResources(container) {
+    const res = filterByProject(APP_STATE.resources);
+    const overAlloc = res.filter(r => Number(r.utilization) > 100).length;
+    const avgUtil = res.length ? Math.round(res.reduce((s, r) => s + Number(r.utilization||0), 0) / res.length) : 0;
+
+    container.innerHTML = `
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white p-3 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Total Consultants</div><div class="text-xl font-bold mt-1">${res.length}</div></div>
+        <div class="bg-white p-3 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Average Utilization</div><div class="text-xl font-bold text-sap-blue mt-1">${avgUtil}%</div></div>
+        <div class="bg-white p-3 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Overallocated (&gt;100%)</div><div class="text-xl font-bold ${overAlloc?'text-rose-600':'text-emerald-600'} mt-1">${overAlloc}</div></div>
+        <div class="bg-white p-3 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Pending Timesheets</div><div class="text-xl font-bold text-amber-600 mt-1">${res.filter(r => r.timesheet !== 'Submitted').length}</div></div>
+      </div>
+      <div id="res-crud-slot"></div>
+    `;
+
+    renderSimpleCrudSection(document.getElementById('res-crud-slot'), {
+      title: 'Resource Allocation, Utilization & Consultant Productivity',
+      addLabel: '+ Add Resource',
+      items: res,
+      columns: [
+        { key: 'empId', label: 'Emp ID' }, { key: 'name', label: 'Resource Name' }, { key: 'role', label: 'Role' },
+        { key: 'module', label: 'SAP Module' }, { key: 'location', label: 'Location' },
+        { key: 'allocPct', label: 'Alloc %', suffix: '%' }, { key: 'utilization', label: 'Util %', suffix: '%' },
+        { key: 'timesheet', label: 'Timesheet', badge: 'status' }, { key: 'deliveryStatus', label: 'Performance', badge: 'status' }
+      ],
+      fields: (d) => [
+        { key: 'id', label: 'ID', val: d.id, readonly: !!d._isEdit },
+        { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: d.projectId },
+        { key: 'empId', label: 'Employee ID', val: d.empId },
+        { key: 'name', label: 'Resource Name', val: d.name, required: true },
+        { key: 'role', label: 'Role', val: d.role },
+        { key: 'module', label: 'SAP Module', type: 'select', options: ['PMO', ...APP_STATE.customModules, ...TECHNICAL_WORKSTREAMS], val: d.module },
+        { key: 'location', label: 'Location', val: d.location },
+        { key: 'allocPct', label: 'Allocation %', type: 'number', val: d.allocPct },
+        { key: 'utilization', label: 'Utilization %', type: 'number', val: d.utilization },
+        { key: 'timesheet', label: 'Timesheet Status', type: 'select', options: ['Submitted', 'Pending'], val: d.timesheet },
+        { key: 'deliveryStatus', label: 'Delivery Performance', type: 'select', options: ['On Track', 'At Risk', 'Delayed'], val: d.deliveryStatus }
+      ],
+      storeKey: 'resources',
+      prefix: 'RES'
+    });
+  }
+
+  // --- 13. CUTOVER MANAGEMENT ---
+  function renderCutover(container) {
+    renderSimpleCrudSection(container, {
+      title: 'Cutover & Go-Live Runbook',
+      addLabel: '+ Add Cutover Step',
+      items: filterByProject(APP_STATE.cutover).sort((a,b) => Number(a.seq) - Number(b.seq)),
+      columns: [
+        { key: 'seq', label: 'Seq #' }, { key: 'activity', label: 'Cutover Activity' }, { key: 'workstream', label: 'Workstream' },
+        { key: 'owner', label: 'Owner' }, { key: 'plannedStart', label: 'Planned Start' }, { key: 'plannedFinish', label: 'Planned Finish' },
+        { key: 'criticality', label: 'Criticality' }, { key: 'status', label: 'Status', badge: 'status' }, { key: 'goNoGo', label: 'Go/No-Go', badge: 'status' }
+      ],
+      fields: (d) => [
+        { key: 'id', label: 'ID', val: d.id, readonly: !!d._isEdit },
+        { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: d.projectId },
+        { key: 'seq', label: 'Sequence #', type: 'number', val: d.seq },
+        { key: 'activity', label: 'Activity', val: d.activity, required: true },
+        { key: 'workstream', label: 'Workstream', val: d.workstream },
+        { key: 'owner', label: 'Owner', val: d.owner },
+        { key: 'plannedStart', label: 'Planned Start', type: 'date', val: d.plannedStart },
+        { key: 'plannedFinish', label: 'Planned Finish', type: 'date', val: d.plannedFinish },
+        { key: 'criticality', label: 'Criticality', type: 'select', options: PRIORITIES, val: d.criticality },
+        { key: 'status', label: 'Status', type: 'select', options: TASK_STATUSES, val: d.status },
+        { key: 'goNoGo', label: 'Go/No-Go Status', type: 'select', options: ['Pending', 'Go', 'No-Go'], val: d.goNoGo }
+      ],
+      storeKey: 'cutover',
+      prefix: 'CUT'
+    });
+  }
+
+  // --- 14. GO-LIVE READINESS ---
+  function renderGoLive(container) {
+    renderSimpleCrudSection(container, {
+      title: 'Go-Live Readiness Gate Criteria',
+      addLabel: '+ Add Gate Criterion',
+      items: filterByProject(APP_STATE.goliveChecklist),
+      columns: [
+        { key: 'id', label: 'ID' }, { key: 'domain', label: 'Readiness Domain' }, { key: 'criteria', label: 'Gate Criterion' },
+        { key: 'owner', label: 'Owner' }, { key: 'targetDate', label: 'Target Date' }, { key: 'score', label: 'Readiness %', suffix: '%' },
+        { key: 'status', label: 'Status', badge: 'status' }, { key: 'signOff', label: 'Sign-off', badge: 'status' }
+      ],
+      fields: (d) => [
+        { key: 'id', label: 'ID', val: d.id, readonly: !!d._isEdit },
+        { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: d.projectId },
+        { key: 'domain', label: 'Domain', val: d.domain },
+        { key: 'criteria', label: 'Gate Criterion', val: d.criteria, required: true },
+        { key: 'owner', label: 'Owner', val: d.owner },
+        { key: 'targetDate', label: 'Target Date', type: 'date', val: d.targetDate },
+        { key: 'score', label: 'Readiness %', type: 'number', val: d.score },
+        { key: 'status', label: 'Status', type: 'select', options: ['Ready', 'In Progress', 'At Risk', 'Blocked'], val: d.status },
+        { key: 'signOff', label: 'Sign-off', type: 'select', options: ['Pending', 'Approved'], val: d.signOff }
+      ],
+      storeKey: 'goliveChecklist',
+      prefix: 'GL'
+    });
+  }
+
+  // --- 15. HYPERCARE ---
+  function renderHypercare(container) {
+    renderSimpleCrudSection(container, {
+      title: 'Hypercare & Post Go-Live Incident Tracker',
+      addLabel: '+ Log Incident',
+      items: filterByProject(APP_STATE.hypercare),
+      columns: [
+        { key: 'id', label: 'Incident ID' }, { key: 'module', label: 'Module' }, { key: 'process', label: 'Business Process' },
+        { key: 'description', label: 'Description' }, { key: 'priority', label: 'Priority' }, { key: 'consultant', label: 'Assigned Consultant' },
+        { key: 'reportedDate', label: 'Reported' }, { key: 'status', label: 'Status', badge: 'status' }, { key: 'confirmation', label: 'Business Confirm', badge: 'status' }
+      ],
+      fields: (d) => [
+        { key: 'id', label: 'Incident ID', val: d.id, readonly: !!d._isEdit },
+        { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: d.projectId },
+        { key: 'module', label: 'Module', type: 'select', options: APP_STATE.customModules, val: d.module },
+        { key: 'process', label: 'Business Process', val: d.process },
+        { key: 'description', label: 'Incident Description', val: d.description, required: true },
+        { key: 'priority', label: 'Priority', type: 'select', options: PRIORITIES, val: d.priority },
+        { key: 'consultant', label: 'Assigned Consultant', val: d.consultant },
+        { key: 'reportedDate', label: 'Reported Date', type: 'date', val: d.reportedDate },
+        { key: 'targetResolution', label: 'Target Resolution', type: 'date', val: d.targetResolution },
+        { key: 'status', label: 'Status', type: 'select', options: ['Open', 'In Progress', 'Resolved', 'Closed'], val: d.status },
+        { key: 'rootCause', label: 'Root Cause', val: d.rootCause },
+        { key: 'resolution', label: 'Resolution Details', val: d.resolution },
+        { key: 'confirmation', label: 'Business Confirmation', type: 'select', options: ['Pending', 'Confirmed'], val: d.confirmation }
+      ],
+      storeKey: 'hypercare',
+      prefix: 'INC'
+    });
+  }
+
+  // --- 16. FINANCIAL MANAGEMENT ---
+  function renderFinancials(container) {
+    const items = filterByProject(APP_STATE.financials);
+    const totalBudget = items.reduce((s, f) => s + Number(f.approvedBudget||0), 0);
+    const totalActual = items.reduce((s, f) => s + Number(f.actualCost||0), 0);
+    const totalForecast = items.reduce((s, f) => s + Number(f.forecastCost||0), 0);
+    const variance = totalBudget - totalForecast;
+
+    container.innerHTML = `
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white p-3.5 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Approved Budget</div><div class="text-xl font-bold mt-1">${fmtCurrency(totalBudget)}</div></div>
+        <div class="bg-white p-3.5 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Actual Cost to Date</div><div class="text-xl font-bold text-sap-blue mt-1">${fmtCurrency(totalActual)}</div></div>
+        <div class="bg-white p-3.5 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Forecast at Completion</div><div class="text-xl font-bold text-amber-600 mt-1">${fmtCurrency(totalForecast)}</div></div>
+        <div class="bg-white p-3.5 rounded-xl border"><div class="text-[11px] text-slate-500 font-semibold">Budget Variance</div><div class="text-xl font-bold ${variance<0?'text-rose-600':'text-emerald-600'} mt-1">${fmtCurrency(variance)}</div></div>
+      </div>
+      <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase text-sap-dark mb-2">Budget vs Actual vs Forecast by Cost Category</h3>
+        <div class="relative h-64"><canvas id="fin-chart"></canvas></div>
+      </div>
+      <div id="fin-crud-slot"></div>
+    `;
+
+    makeChart('fin-chart', {
+      type: 'bar',
+      data: {
+        labels: items.map(f => f.category),
+        datasets: [
+          { label: 'Approved Budget', data: items.map(f => f.approvedBudget), backgroundColor: '#94a3b8' },
+          { label: 'Actual Cost', data: items.map(f => f.actualCost), backgroundColor: '#0070f2' },
+          { label: 'Forecast Cost', data: items.map(f => f.forecastCost), backgroundColor: '#f59e0b' }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+
+    renderSimpleCrudSection(document.getElementById('fin-crud-slot'), {
+      title: 'Financials, POs & Change Request Cost Breakdown',
+      addLabel: '+ Add Cost Line',
+      items,
+      columns: [
+        { key: 'id', label: 'ID' }, { key: 'category', label: 'Cost Category' }, { key: 'poNumber', label: 'PO Number' },
+        { key: 'approvedBudget', label: 'Approved Budget', currency: true }, { key: 'actualCost', label: 'Actual Cost', currency: true },
+        { key: 'forecastCost', label: 'Forecast Cost', currency: true }, { key: 'crCost', label: 'CR Cost', currency: true }, { key: 'remarks', label: 'Remarks' }
+      ],
+      fields: (d) => [
+        { key: 'id', label: 'ID', val: d.id, readonly: !!d._isEdit },
+        { key: 'projectId', label: 'Project', type: 'select', options: APP_STATE.projects.map(p => p.id), val: d.projectId },
+        { key: 'category', label: 'Cost Category', val: d.category, required: true },
+        { key: 'poNumber', label: 'PO Number', val: d.poNumber },
+        { key: 'approvedBudget', label: 'Approved Budget', type: 'number', val: d.approvedBudget },
+        { key: 'actualCost', label: 'Actual Cost', type: 'number', val: d.actualCost },
+        { key: 'forecastCost', label: 'Forecast Cost', type: 'number', val: d.forecastCost },
+        { key: 'crCost', label: 'Change Request Cost', type: 'number', val: d.crCost },
+        { key: 'remarks', label: 'Remarks', val: d.remarks }
+      ],
+      storeKey: 'financials',
+      prefix: 'FIN'
+    });
+  }
+
+  // --- Generic Reusable CRUD Table Builder ---
+  function renderSimpleCrudSection(targetEl, cfg) {
+    targetEl.innerHTML = `
+      <div class="bg-white rounded-xl border border-sap-border shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-sap-dark">${esc(cfg.title)} (${cfg.items.length})</h3>
+          <button id="crud-add-${cfg.storeKey}" class="px-3 py-1.5 text-xs font-semibold rounded bg-sap-blue text-white hover:bg-blue-700">${esc(cfg.addLabel)}</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-50 border-b text-[11px] uppercase text-slate-500">
+              <tr>${cfg.columns.map(c => `<th class="p-2.5 whitespace-nowrap">${esc(c.label)}</th>`).join('')}<th class="p-2.5 text-right">Actions</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${cfg.items.map(row => `
+                <tr class="hover:bg-slate-50">
+                  ${cfg.columns.map(c => {
+                    let v = row[c.key];
+                    if (c.badge === 'status') return `<td class="p-2.5 whitespace-nowrap">${statusBadge(v)}</td>`;
+                    if (c.badge === 'rag') return `<td class="p-2.5 whitespace-nowrap">${ragBadge(v)}</td>`;
+                    if (c.currency) return `<td class="p-2.5 whitespace-nowrap font-semibold">${fmtCurrency(v)}</td>`;
+                    return `<td class="p-2.5">${esc(v)}${c.suffix ? esc(c.suffix) : ''}</td>`;
+                  }).join('')}
+                  <td class="p-2.5 text-right whitespace-nowrap space-x-1">
+                    <button data-sc-edit="${esc(row.id)}" class="text-sap-blue hover:underline font-semibold">Edit</button>
+                    <button data-sc-del="${esc(row.id)}" class="text-rose-600 hover:underline font-semibold">Del</button>
+                  </td>
+                </tr>
+              `).join('') || `<tr><td colspan="${cfg.columns.length+1}" class="p-4 text-center text-slate-400">No records found.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    document.getElementById(`crud-add-${cfg.storeKey}`).addEventListener('click', () => {
+      const defPrj = APP_STATE.selectedProjectId === 'ALL' ? APP_STATE.projects[0].id : APP_STATE.selectedProjectId;
+      const blank = {
+        id: `${cfg.prefix}-${String(APP_STATE[cfg.storeKey].length+1).padStart(3,'0')}`,
+        projectId: defPrj,
+        _isEdit: false,
+        completion: 0,
+        plannedDate: TODAY_STR,
+        reportedDate: TODAY_STR,
+        targetResolution: TODAY_STR,
+        plannedSub: TODAY_STR,
+        plannedStart: TODAY_STR,
+        plannedFinish: TODAY_STR,
+        plannedCompletion: TODAY_STR,
+        targetDate: TODAY_STR,
+        seq: (APP_STATE[cfg.storeKey].length + 1) * 10,
+        score: 0,
+        allocPct: 100,
+        utilization: 100,
+        approvedBudget: 0,
+        actualCost: 0,
+        forecastCost: 0,
+        crCost: 0,
+        version: 'v1.0'
+      };
+      openCrudModal(cfg.addLabel, cfg.fields(blank), (vals) => {
+        delete vals._isEdit;
+        APP_STATE[cfg.storeKey].push(vals);
+        saveState(); renderAll(); showToast('Record added');
+      });
+    });
+
+    targetEl.querySelectorAll('[data-sc-edit]').forEach(b => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-sc-edit');
+      const existing = APP_STATE[cfg.storeKey].find(x => x.id === id);
+      if (!existing) return;
+      openCrudModal('Edit Record', cfg.fields({ ...existing, _isEdit: true }), (vals) => {
+        const idx = APP_STATE[cfg.storeKey].findIndex(x => x.id === id);
+        APP_STATE[cfg.storeKey][idx] = { ...existing, ...vals };
+        saveState(); renderAll(); showToast('Record updated');
+      });
+    }));
+
+    targetEl.querySelectorAll('[data-sc-del]').forEach(b => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-sc-del');
+      confirmAction('Delete Record', `Delete record ${id}?`, () => {
+        APP_STATE[cfg.storeKey] = APP_STATE[cfg.storeKey].filter(x => x.id !== id);
+        saveState(); renderAll(); showToast('Record deleted');
+      });
+    }));
+  }
+
+  // --- 17. REPORTS & DOWNLOADS (All 16 Reports + Excel / CSV / PDF) ---
+  const REPORT_TYPES = [
+    'Daily Project Status Report', 'Weekly Project Status Report', 'Monthly Steering Committee Report',
+    'Executive Summary', 'Module-wise Status Report', 'Consultant-wise Task Report',
+    'Overdue Task Report', 'Critical Path Report', 'RAID Report', 'Deliverables Status Report',
+    'SIT/UAT Progress Report', 'Data Migration Report', 'WRICEF Status Report',
+    'Resource Utilization Report', 'Cutover Readiness Report', 'Go-Live Readiness Report'
+  ];
+  let selectedReportType = REPORT_TYPES[1];
+
+  function buildReportDataset(type) {
+    const k = computeAllKPIs();
+    let rows = [];
+    if (type.includes('Overdue')) {
+      rows = k.overdueTasks.map(t => ({ ID: t.id, Phase: t.phase, Activity: t.activity, Owner: t.owner, PlannedEnd: t.plannedEnd, Completion: t.completion+'%', Status: t.status, RAG: t.rag }));
+    } else if (type.includes('Critical Path')) {
+      rows = filterByProject(APP_STATE.tasks).filter(t => t.isCritical).map(t => ({ ID: t.id, Phase: t.phase, Activity: t.activity, Owner: t.owner, PlannedEnd: t.plannedEnd, Dependency: t.dependency, Completion: t.completion+'%', Status: t.status, RAG: t.rag }));
+    } else if (type.includes('Module-wise')) {
+      rows = filterByProject(APP_STATE.moduleActivities).map(m => ({ ID: m.id, Module: m.module, Activity: m.activity, Owner: m.owner, PlannedEnd: m.plannedEnd, Completion: m.completion+'%', Status: m.status, RAG: m.rag }));
+    } else if (type.includes('RAID')) {
+      rows = [
+        ...k.risks.map(r => ({ Type: 'Risk', ID: r.id, Description: r.description, Owner: r.owner, TargetDate: r.targetDate, Status: r.status, ScoreOrPriority: `P${r.probability}xI${r.impact}` })),
+        ...k.issues.map(i => ({ Type: 'Issue', ID: i.id, Description: i.description, Owner: i.owner, TargetDate: i.targetDate, Status: i.status, ScoreOrPriority: i.priority }))
+      ];
+    } else if (type.includes('Deliverables')) {
+      rows = filterByProject(APP_STATE.deliverables).map(d => ({ ID: d.id, Name: d.name, Phase: d.phase, Responsible: d.responsible, Approver: d.approver, Planned: d.plannedSub, Status: d.status }));
+    } else if (type.includes('SIT/UAT')) {
+      rows = filterByProject(APP_STATE.testCases).map(t => ({ ID: t.id, Cycle: t.cycle, Module: t.module, Process: t.process, Owner: t.owner, Status: t.status, Result: t.result, Defect: t.defectId }));
+    } else if (type.includes('Data Migration')) {
+      rows = filterByProject(APP_STATE.dataMigrations).map(d => ({ ID: d.id, Object: d.object, Cycle: d.cycle, Lead: d.lead, Extracted: d.extracted, Loaded: d.loaded, Rejected: d.rejected, Approval: d.approval }));
+    } else if (type.includes('WRICEF')) {
+      rows = filterByProject(APP_STATE.wricef).map(w => ({ ID: w.id, Category: w.category, Module: w.module, Description: w.description, Func: w.funcCons, Tech: w.techCons, Dev: w.devStatus, SIT: w.sitStatus, RAG: w.rag }));
+    } else if (type.includes('Resource')) {
+      rows = filterByProject(APP_STATE.resources).map(r => ({ EmpID: r.empId, Name: r.name, Role: r.role, Module: r.module, AllocPct: r.allocPct+'%', UtilPct: r.utilization+'%', Timesheet: r.timesheet, Status: r.deliveryStatus }));
+    } else if (type.includes('Cutover')) {
+      rows = filterByProject(APP_STATE.cutover).map(c => ({ Seq: c.seq, Activity: c.activity, Workstream: c.workstream, Owner: c.owner, PlannedFinish: c.plannedFinish, Criticality: c.criticality, Status: c.status, GoNoGo: c.goNoGo }));
+    } else if (type.includes('Go-Live')) {
+      rows = filterByProject(APP_STATE.goliveChecklist).map(g => ({ ID: g.id, Domain: g.domain, Criteria: g.criteria, Owner: g.owner, Score: g.score+'%', Status: g.status, SignOff: g.signOff }));
+    } else {
+      rows = filterByProject(APP_STATE.tasks).map(t => ({ ID: t.id, Phase: t.phase, Activity: t.activity, Owner: t.owner, PlannedStart: t.plannedStart, PlannedEnd: t.plannedEnd, Completion: t.completion+'%', Status: t.status, RAG: t.rag }));
+    }
+    return { k, rows };
+  }
+
+  function renderReports(container) {
+    const { k, rows } = buildReportDataset(selectedReportType);
+    const cols = rows.length ? Object.keys(rows[0]) : ['Message'];
+
+    container.innerHTML = `
+      <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-bold text-sap-dark">PMO Reporting Center (16 Standard Reports)</h2>
+            <p class="text-xs text-slate-500">Generated live from current tracker data</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="rep-type-sel" class="text-xs border rounded-md px-3 py-1.5 font-semibold">
+              ${REPORT_TYPES.map(r => `<option value="${esc(r)}" ${selectedReportType===r?'selected':''}>${esc(r)}</option>`).join('')}
+            </select>
+            <button id="rep-dl-xlsx" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-emerald-600 text-white hover:bg-emerald-700">Download Excel (.xlsx)</button>
+            <button id="rep-dl-csv" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-sap-blue text-white hover:bg-blue-700">Download CSV</button>
+            <button id="rep-dl-pdf" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-sap-navy text-white hover:bg-slate-800">Download PDF</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 bg-slate-50 p-3 rounded-lg border text-xs">
+          <div><span class="text-slate-400 block text-[10px]">Generated</span><span class="font-semibold">${TODAY_STR}</span></div>
+          <div><span class="text-slate-400 block text-[10px]">Overall Completion</span><span class="font-semibold text-sap-blue">${k.overallCompletion}%</span></div>
+          <div><span class="text-slate-400 block text-[10px]">Overdue Tasks</span><span class="font-semibold text-rose-600">${k.overdueTasks.length}</span></div>
+          <div><span class="text-slate-400 block text-[10px]">Open Critical Issues</span><span class="font-semibold text-rose-600">${k.openCriticalIssues}</span></div>
+          <div><span class="text-slate-400 block text-[10px]">Days to Go-Live</span><span class="font-semibold">${k.daysToGoLive}</span></div>
+        </div>
+
+        <div class="overflow-x-auto border rounded-lg">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 border-b text-[11px] uppercase text-slate-500">
+              <tr>${cols.map(c => `<th class="p-2.5">${esc(c)}</th>`).join('')}</tr>
+            </thead>
+            <tbody class="divide-y">
+              ${rows.map(r => `<tr>${cols.map(c => `<td class="p-2.5">${esc(r[c])}</td>`).join('')}</tr>`).join('') || `<tr><td class="p-4 text-center text-slate-400">No matching records for this report.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('rep-type-sel').addEventListener('change', e => { selectedReportType = e.target.value; renderReports(container); });
+    document.getElementById('rep-dl-xlsx').addEventListener('click', () => exportToExcel(selectedReportType, rows));
+    document.getElementById('rep-dl-csv').addEventListener('click', () => exportToCSV(selectedReportType, rows));
+    document.getElementById('rep-dl-pdf').addEventListener('click', () => exportToPDF(selectedReportType, rows, k));
+  }
+
+  // --- 18. SETTINGS & MASTER DATA (Backup, Restore, Import, Templates) ---
+  function renderSettings(container) {
+    container.innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-sap-dark">JSON Backup &amp; Restore (Full Application State)</h3>
+          <p class="text-xs text-slate-500">Export your entire PMO Control Tower database to JSON or restore from a saved backup.</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-backup-json" class="px-3.5 py-2 text-xs font-semibold rounded bg-sap-navy text-white hover:bg-slate-800">Download JSON Backup</button>
+            <label class="px-3.5 py-2 text-xs font-semibold rounded bg-blue-50 text-sap-blue border border-blue-200 cursor-pointer hover:bg-blue-100">
+              Restore JSON Backup <input id="input-restore-json" type="file" accept=".json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-sap-dark">Bulk Import &amp; Blank Templates</h3>
+          <p class="text-xs text-slate-500">Download a blank Project Plan CSV/Excel template or bulk-import tasks from Excel/CSV.</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-dl-template" class="px-3.5 py-2 text-xs font-semibold rounded border border-slate-300 hover:bg-slate-100">Download Blank Task Template (.xlsx)</button>
+            <label class="px-3.5 py-2 text-xs font-semibold rounded bg-emerald-600 text-white cursor-pointer hover:bg-emerald-700">
+              Bulk Import Tasks (.xlsx / .csv) <input id="input-import-tasks" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-sap-border p-4 shadow-sm space-y-3 md:col-span-2">
+          <h3 class="text-sm font-bold text-rose-700">Data Reset Controls</h3>
+          <p class="text-xs text-slate-500">Reset back to the initial MAP S/4HANA Bluefield DEMO DATA or clear all records to start a clean live project.</p>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-reset-demo" class="px-3.5 py-2 text-xs font-semibold rounded bg-amber-600 text-white hover:bg-amber-700">Reset to Demo Data</button>
+            <button id="btn-clear-all" class="px-3.5 py-2 text-xs font-semibold rounded bg-rose-600 text-white hover:bg-rose-700">Clear All Tracker Data</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-backup-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(APP_STATE, null, 2)], { type: 'application/json' });
+      triggerDownload(blob, `SAP_PMO_Backup_${TODAY_STR}.json`);
+      showToast('JSON backup downloaded');
+    });
+
+    document.getElementById('input-restore-json').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed.projects || !parsed.tasks) throw new Error('Invalid backup structure');
+          APP_STATE = parsed;
+          saveState(); renderAll(); showToast('Backup restored successfully');
+        } catch (err) {
+          showToast('Invalid JSON backup file', 'error');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('btn-dl-template').addEventListener('click', () => {
+      const templateRows = [{ id: 'ACT-100', projectId: APP_STATE.projects[0].id, phase: 'Realize', activity: 'Sample Activity', subactivity: 'Sample Subactivity', owner: 'Owner Name', plannedStart: TODAY_STR, plannedEnd: TODAY_STR, dependency: '-', priority: 'High', completion: 0, status: 'Not Started', rag: 'Green', comments: '' }];
+      exportToExcel('SAP_Activate_Task_Template', templateRows);
+    });
+
+    document.getElementById('input-import-tasks').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const wb = XLSX.read(ev.target.result, { type: 'array' });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const imported = XLSX.utils.sheet_to_json(ws);
+          if (!imported.length) { showToast('No rows found in file', 'warn'); return; }
+          imported.forEach(r => {
+            APP_STATE.tasks.push({
+              id: r.id || ('ACT-' + String(APP_STATE.tasks.length + 1).padStart(3, '0')),
+              projectId: r.projectId || APP_STATE.projects[0].id,
+              phase: r.phase || 'Realize',
+              activity: r.activity || 'Imported Activity',
+              subactivity: r.subactivity || '',
+              owner: r.owner || 'TBD',
+              plannedStart: r.plannedStart || TODAY_STR,
+              plannedEnd: r.plannedEnd || TODAY_STR,
+              dependency: r.dependency || '-',
+              priority: r.priority || 'Medium',
+              completion: Number(r.completion) || 0,
+              status: r.status || 'Not Started',
+              rag: r.rag || 'Green',
+              comments: r.comments || 'Imported',
+              isCritical: false
+            });
+          });
+          saveState(); renderAll(); showToast(`Imported ${imported.length} tasks`);
+        } catch (err) {
+          showToast('Failed to parse Excel/CSV file', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    document.getElementById('btn-reset-demo').addEventListener('click', () => {
+      confirmAction('Reset to Demo Data', 'This will overwrite your current changes with the initial MAP S/4HANA Bluefield demo dataset.', () => {
+        APP_STATE = createDemoData(); saveState(); renderAll(); showToast('Reset to Demo Data');
+      });
+    });
+
+    document.getElementById('btn-clear-all').addEventListener('click', () => {
+      confirmAction('Clear All Tracker Data', 'Keep Project Master shell and clear all tasks, RAID, testing, and module records?', () => {
+        APP_STATE.tasks = []; APP_STATE.moduleActivities = []; APP_STATE.techActivities = [];
+        APP_STATE.fitGaps = []; APP_STATE.dataMigrations = []; APP_STATE.wricef = [];
+        APP_STATE.testCases = []; APP_STATE.raid = { risks:[], assumptions:[], issues:[], dependencies:[] };
+        APP_STATE.deliverables = []; APP_STATE.resources = []; APP_STATE.cutover = [];
+        APP_STATE.goliveChecklist = []; APP_STATE.hypercare = [];
+        saveState(); renderAll(); showToast('All tracker records cleared');
+      });
+    });
+  }
+
+  // --- Export Engines (Excel, CSV, PDF) ---
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 500);
+  }
+
+  function exportToExcel(title, rows) {
+    if (typeof XLSX === 'undefined') { showToast('Excel library not loaded', 'error'); return; }
+    const wb = XLSX.utils.book_new();
+    const safeRows = rows.length ? rows : [{ Notice: 'No records available' }];
+    const ws = XLSX.utils.json_to_sheet(safeRows);
+    XLSX.utils.book_append_sheet(wb, ws, 'PMO_Report');
+    XLSX.writeFile(wb, `${title.replace(/[^a-z0-9]/gi, '_')}_${TODAY_STR}.xlsx`);
+    showToast('Excel (.xlsx) downloaded');
+  }
+
+  function exportToCSV(title, rows) {
+    if (!rows.length) { showToast('No data to export', 'warn'); return; }
+    const cols = Object.keys(rows[0]);
+    const csv = [cols.join(','), ...rows.map(r => cols.map(c => `"${String(r[c]??'').replace(/"/g,'""')}"`).join(','))].join('\n');
+    triggerDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), `${title.replace(/[^a-z0-9]/gi, '_')}_${TODAY_STR}.csv`);
+    showToast('CSV downloaded');
+  }
+
+  function exportToPDF(title, rows, k) {
+    if (!window.jspdf || !window.jspdf.jsPDF) { showToast('PDF library not loaded', 'error'); return; }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape' });
+    doc.setFontSize(14);
+    doc.text(`SAP PMO Control Tower — ${title}`, 14, 15);
+    doc.setFontSize(9);
+    doc.text(`Generated: ${TODAY_STR} | Completion: ${k.overallCompletion}% | Overdue: ${k.overdueTasks.length} | Critical Issues: ${k.openCriticalIssues}`, 14, 22);
+    if (rows.length && doc.autoTable) {
+      const cols = Object.keys(rows[0]);
+      doc.autoTable({
+        startY: 27,
+        head: [cols],
+        body: rows.map(r => cols.map(c => String(r[c] ?? ''))),
+        styles: { fontSize: 7.5 },
+        headStyles: { fillColor: [11, 31, 58] }
+      });
+    }
+    doc.save(`${title.replace(/[^a-z0-9]/gi, '_')}_${TODAY_STR}.pdf`);
+    showToast('PDF downloaded');
+  }
+
+  // --- Modals (CRUD, Confirm, Daily Control Tower) ---
+  let currentCrudSubmit = null;
+  function openCrudModal(title, fields, onSubmit) {
+    document.getElementById('crud-modal-title').textContent = title;
+    const form = document.getElementById('crud-modal-form');
+    form.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">` + fields.map(f => {
+      const span = f.type === 'textarea' ? 'sm:col-span-2' : '';
+      if (f.type === 'select') {
+        const baseOpts = Array.isArray(f.options) ? f.options : [];
+        const opts = (f.val !== undefined && f.val !== '' && !baseOpts.includes(f.val)) ? [f.val, ...baseOpts] : baseOpts;
+        return `<div class="${span}"><label class="block text-[11px] font-semibold text-slate-600 mb-1">${esc(f.label)}</label><select name="${esc(f.key)}" class="w-full border rounded-md px-2.5 py-1.5 text-xs">${opts.map(o => `<option value="${esc(o)}" ${String(f.val)===String(o)?'selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
+      }
+      if (f.type === 'textarea') {
+        return `<div class="${span}"><label class="block text-[11px] font-semibold text-slate-600 mb-1">${esc(f.label)}</label><textarea name="${esc(f.key)}" rows="2" class="w-full border rounded-md px-2.5 py-1.5 text-xs">${esc(f.val)}</textarea></div>`;
+      }
+      if (f.type === 'checkbox') {
+        return `<div class="flex items-center gap-2 pt-4"><input type="checkbox" name="${esc(f.key)}" ${f.val?'checked':''} class="rounded" /><label class="text-xs font-semibold text-slate-700">${esc(f.label)}</label></div>`;
+      }
+      const valStr = f.val === undefined || f.val === null ? '' : f.val;
+      return `<div class="${span}"><label class="block text-[11px] font-semibold text-slate-600 mb-1">${esc(f.label)}</label><input type="${f.type||'text'}" name="${esc(f.key)}" value="${esc(valStr)}" ${f.required?'required':''} ${f.readonly?'readonly class="w-full border rounded-md px-2.5 py-1.5 text-xs bg-slate-100"':'class="w-full border rounded-md px-2.5 py-1.5 text-xs"'} /></div>`;
+    }).join('') + `</div>`;
+
+    const modalEl = document.getElementById('crud-modal');
+    const closeCrud = () => {
+      modalEl.classList.add('hidden');
+      modalEl.style.display = 'none';
+    };
+    currentCrudSubmit = (e) => {
+      if (e) e.preventDefault();
+      if (typeof form.reportValidity === 'function' && !form.reportValidity()) return;
+      const out = {};
+      fields.forEach(f => {
+        const el = form.querySelector(`[name="${f.key}"]`);
+        if (el) out[f.key] = f.type === 'checkbox' ? Boolean(el.checked) : el.value;
+      });
+      closeCrud();
+      try {
+        onSubmit(out);
+      } catch (err) {
+        console.error('Save error:', err);
+        showToast('Failed to save record: ' + err.message, 'error');
+      }
+    };
+    form.onsubmit = currentCrudSubmit;
+    const saveBtn = document.getElementById('crud-modal-save-btn');
+    if (saveBtn) saveBtn.onclick = currentCrudSubmit;
+    modalEl.classList.remove('hidden');
+    modalEl.style.display = 'flex';
+  }
+
+  function confirmAction(title, msg, onOk) {
+    document.getElementById('confirm-modal-title').textContent = title;
+    document.getElementById('confirm-modal-message').textContent = msg;
+    const okBtn = document.getElementById('confirm-modal-ok');
+    okBtn.onclick = () => { document.getElementById('confirm-modal').classList.add('hidden'); onOk(); };
+    document.getElementById('confirm-modal').classList.remove('hidden');
+  }
+
+  function openDailyControlTower() {
+    const k = computeAllKPIs();
+    const body = document.getElementById('alerts-modal-body');
+    const blocked = filterByProject(APP_STATE.tasks).filter(t => t.status === 'Blocked');
+    const pendingDel = filterByProject(APP_STATE.deliverables).filter(d => d.status === 'Pending Review');
+    body.innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div class="border border-rose-200 bg-rose-50/50 rounded-lg p-3.5 space-y-2">
+          <h4 class="font-bold text-rose-800">Overdue Tasks (${k.overdueTasks.length})</h4>
+          <ul class="space-y-1.5">${k.overdueTasks.map(t => `<li class="bg-white p-2 rounded border border-rose-100"><span class="font-bold">${esc(t.id)}</span> ${esc(t.activity)} <span class="text-slate-500">(${esc(t.owner)}, due ${esc(t.plannedEnd)})</span></li>`).join('') || '<li class="text-slate-500">No overdue tasks.</li>'}</ul>
+        </div>
+        <div class="border border-amber-200 bg-amber-50/50 rounded-lg p-3.5 space-y-2">
+          <h4 class="font-bold text-amber-800">Blocked Activities &amp; Critical Escalations (${blocked.length + k.openCriticalIssues})</h4>
+          <ul class="space-y-1.5">
+            ${blocked.map(t => `<li class="bg-white p-2 rounded border border-amber-100"><span class="font-bold text-rose-600">[BLOCKED]</span> ${esc(t.id)} ${esc(t.activity)} (${esc(t.owner)})</li>`).join('')}
+            ${k.issues.filter(i => i.priority==='Critical').map(i => `<li class="bg-white p-2 rounded border border-rose-200"><span class="font-bold text-rose-700">[CRITICAL ISSUE]</span> ${esc(i.id)} ${esc(i.description)}</li>`).join('')}
+          </ul>
+        </div>
+        <div class="border border-blue-200 bg-blue-50/50 rounded-lg p-3.5 space-y-2">
+          <h4 class="font-bold text-blue-900">Pending Approvals (${pendingDel.length})</h4>
+          <ul class="space-y-1.5">${pendingDel.map(d => `<li class="bg-white p-2 rounded border border-blue-100"><span class="font-bold">${esc(d.id)}</span> ${esc(d.name)} — Approver: ${esc(d.approver)}</li>`).join('') || '<li class="text-slate-500">No pending approvals.</li>'}</ul>
+        </div>
+        <div class="border border-slate-200 bg-slate-50 rounded-lg p-3.5 space-y-2">
+          <h4 class="font-bold text-slate-800">Critical Dependencies Affecting Milestones (${k.deps.length})</h4>
+          <ul class="space-y-1.5">${k.deps.map(d => `<li class="bg-white p-2 rounded border">${esc(d.id)} ${esc(d.description)} (${statusBadge(d.status)})</li>`).join('') || '<li class="text-slate-500">None flagged.</li>'}</ul>
+        </div>
+      </div>
+    `;
+    document.getElementById('alerts-modal').classList.remove('hidden');
+  }
+
+  // --- Global Search ---
+  function runGlobalSearch(q) {
+    const panel = document.getElementById('global-search-panel');
+    const resEl = document.getElementById('global-search-results');
+    const cntEl = document.getElementById('global-search-count');
+    const term = q.trim().toLowerCase();
+    if (!term) { panel.classList.add('hidden'); return; }
+
+    const hits = [];
+    const scan = (arr, view, labelFn) => arr.forEach(x => {
+      if (JSON.stringify(x).toLowerCase().includes(term)) hits.push({ view, id: x.id || '', title: labelFn(x) });
+    });
+    scan(APP_STATE.projects, 'projects', x => x.name);
+    scan(APP_STATE.tasks, 'plan', x => `${x.id}: ${x.activity}`);
+    scan(APP_STATE.moduleActivities, 'modules', x => `${x.module} — ${x.activity}`);
+    scan(APP_STATE.wricef, 'wricef', x => `${x.id}: ${x.description}`);
+    scan(APP_STATE.testCases, 'testing', x => `${x.id}: ${x.process}`);
+    scan(APP_STATE.raid.risks, 'raid', x => `${x.id}: ${x.description}`);
+    scan(APP_STATE.raid.issues, 'raid', x => `${x.id}: ${x.description}`);
+    scan(APP_STATE.resources, 'resources', x => `${x.name} (${x.role})`);
+
+    cntEl.textContent = hits.length;
+    resEl.innerHTML = hits.slice(0, 12).map(h => `
+      <button data-jump-view="${h.view}" class="text-left bg-white p-2 rounded border border-blue-200 hover:border-sap-blue text-xs">
+        <div class="text-[10px] font-bold uppercase text-sap-blue">${esc(h.view)}</div>
+        <div class="truncate font-medium text-sap-dark">${esc(h.title)}</div>
+      </button>
+    `).join('') || '<div class="text-xs text-slate-500">No matching records found.</div>';
+
+    resEl.querySelectorAll('[data-jump-view]').forEach(b => b.addEventListener('click', () => {
+      APP_STATE.activeView = b.getAttribute('data-jump-view');
+      panel.classList.add('hidden');
+      renderAll();
+    }));
+    panel.classList.remove('hidden');
+  }
+
+  // --- Boot & Event Listeners ---
+  function init() {
+    APP_STATE = loadState();
+
+    document.getElementById('global-project-select').addEventListener('change', (e) => {
+      APP_STATE.selectedProjectId = e.target.value;
+      saveState(); renderAll();
+    });
+    document.getElementById('open-sidebar-btn').addEventListener('click', () => document.getElementById('sidebar').classList.remove('-translate-x-full'));
+    document.getElementById('close-sidebar-btn').addEventListener('click', () => document.getElementById('sidebar').classList.add('-translate-x-full'));
+    document.getElementById('crud-modal-close').addEventListener('click', () => { const m = document.getElementById('crud-modal'); m.classList.add('hidden'); m.style.display = 'none'; });
+    document.getElementById('crud-modal-cancel').addEventListener('click', () => { const m = document.getElementById('crud-modal'); m.classList.add('hidden'); m.style.display = 'none'; });
+    document.getElementById('confirm-modal-cancel').addEventListener('click', () => document.getElementById('confirm-modal').classList.add('hidden'));
+    document.getElementById('btn-manual-save').addEventListener('click', () => { saveState(); showToast('Progress saved to browser storage'); });
+    document.getElementById('btn-pm-control-tower').addEventListener('click', openDailyControlTower);
+    document.getElementById('alerts-modal-close').addEventListener('click', () => document.getElementById('alerts-modal').classList.add('hidden'));
+    document.getElementById('global-search-input').addEventListener('input', (e) => runGlobalSearch(e.target.value));
+    document.getElementById('close-global-search').addEventListener('click', () => {
+      document.getElementById('global-search-input').value = '';
+      document.getElementById('global-search-panel').classList.add('hidden');
+    });
+
+    document.getElementById('btn-quick-export-xlsx').addEventListener('click', () => {
+      const { rows } = buildReportDataset('Weekly Project Status Report');
+      exportToExcel('SAP_PMO_Weekly_Status', rows);
+    });
+    document.getElementById('btn-quick-export-pdf').addEventListener('click', () => {
+      const { k, rows } = buildReportDataset('Weekly Project Status Report');
+      exportToPDF('Weekly Project Status Report', rows, k);
+    });
+
+    renderAll();
+  }
+
+  window.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html>
